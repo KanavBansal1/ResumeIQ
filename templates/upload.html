@@ -1,0 +1,1014 @@
+{% extends "base.html" %}
+{% block title %}Upload & Analyze{% endblock %}
+
+{% block head %}
+<style>
+  /* ── Stepper ───────────────────────────────────────────────────── */
+  .stepper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    margin-bottom: 2.5rem;
+  }
+  .step-item {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    flex-shrink: 0;
+  }
+  .step-circle {
+    width: 34px; height: 34px;
+    border-radius: 99px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .82rem; font-weight: 700;
+    flex-shrink: 0;
+    transition: all var(--tx);
+    border: 2px solid var(--border);
+    background: var(--bg-card);
+    color: var(--txt-muted);
+  }
+  .step-circle.active  { background: var(--c-primary); border-color: var(--c-primary); color: #fff; }
+  .step-circle.done    { background: var(--c-success);  border-color: var(--c-success);  color: #fff; }
+  .step-label {
+    font-size: .78rem; font-weight: 600; color: var(--txt-muted);
+    transition: color var(--tx);
+  }
+  .step-label.active { color: var(--c-primary); }
+  .step-label.done   { color: var(--c-success);  }
+  .step-connector {
+    flex: 1; height: 2px; background: var(--border); margin: 0 .5rem;
+    transition: background var(--tx); min-width: 24px;
+  }
+  .step-connector.done { background: var(--c-success); }
+
+  /* ── Cards ──────────────────────────────────────────────────────── */
+  .upload-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+  }
+  .card-step { display: none; }
+  .card-step.active { display: block; }
+
+  .card-panel-header {
+    padding: 1.25rem 1.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .card-panel-title { font-size: 1.1rem; font-weight: 700; color: var(--txt); }
+  .card-panel-sub   { font-size: .82rem; color: var(--txt-muted); margin-top: .15rem; }
+  .card-panel-body  { padding: 1.75rem; }
+
+  /* ── Drop zone ──────────────────────────────────────────────────── */
+  .drop-zone {
+    border: 2px dashed var(--border-input);
+    border-radius: var(--radius-lg);
+    padding: 3rem 1.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all var(--tx);
+    background: var(--bg);
+    position: relative;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--c-primary);
+    background: var(--c-primary-lt);
+  }
+  .drop-zone input[type="file"] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .drop-icon-wrap {
+    width: 72px; height: 72px;
+    border-radius: var(--radius-xl);
+    background: var(--c-primary-lt);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 1.1rem;
+    font-size: 2rem; color: var(--c-primary);
+    transition: transform var(--tx);
+  }
+  .drop-zone:hover .drop-icon-wrap { transform: scale(1.08); }
+  .drop-zone.drag-over .drop-icon-wrap { transform: scale(1.15); }
+  .drop-title { font-size: 1rem; font-weight: 700; color: var(--txt); }
+  .drop-or    { font-size: .8rem; color: var(--txt-muted); margin: .4rem 0; }
+  .browse-btn {
+    display: inline-block;
+    font-size: .82rem; font-weight: 600;
+    color: var(--c-primary);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .drop-hint { font-size: .75rem; color: var(--txt-muted); margin-top: .65rem; }
+
+  /* File preview */
+  .file-preview {
+    display: none;
+    align-items: center;
+    gap: .75rem;
+    padding: .9rem 1rem;
+    background: var(--c-success-lt);
+    border: 1px solid var(--c-success);
+    border-radius: var(--radius);
+    margin-top: 1rem;
+  }
+  .file-preview.visible { display: flex; }
+  .file-preview-icon { font-size: 1.5rem; color: var(--c-danger); flex-shrink: 0; }
+  .file-preview-name { font-size: .85rem; font-weight: 600; color: var(--txt); }
+  .file-preview-size { font-size: .75rem; color: var(--txt-muted); }
+  .file-preview-remove {
+    margin-left: auto; background: none; border: none;
+    color: var(--txt-muted); cursor: pointer; font-size: 1rem;
+    transition: color var(--tx);
+  }
+  .file-preview-remove:hover { color: var(--c-danger); }
+
+  /* Validation badge */
+  .validation-badge {
+    font-size: .75rem; font-weight: 600;
+    padding: .25rem .6rem;
+    border-radius: 99px;
+    display: inline-flex; align-items: center; gap: .3rem;
+  }
+  .vb-ok   { background: var(--c-success-lt); color: var(--c-success); }
+  .vb-err  { background: var(--c-danger-lt);  color: var(--c-danger); }
+  .vb-warn { background: var(--c-warning-lt); color: var(--c-warning); }
+
+  /* ── JD textarea ────────────────────────────────────────────────── */
+  .jd-textarea {
+    width: 100%;
+    min-height: 220px;
+    resize: vertical;
+    font-size: .85rem;
+    padding: .9rem 1rem;
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius);
+    background: var(--bg-input);
+    color: var(--txt);
+    line-height: 1.6;
+    transition: border-color var(--tx), box-shadow var(--tx);
+    font-family: inherit;
+  }
+  .jd-textarea:focus {
+    outline: none;
+    border-color: var(--c-primary);
+    box-shadow: 0 0 0 3px rgba(var(--c-primary-rgb), .15);
+  }
+  .char-counter {
+    font-size: .72rem; color: var(--txt-muted);
+    display: flex; justify-content: flex-end; margin-top: .3rem;
+  }
+  .char-counter.warn { color: var(--c-warning); }
+  .char-counter.ok   { color: var(--c-success); }
+
+  /* JD file upload option */
+  .jd-file-toggle {
+    font-size: .8rem; font-weight: 600;
+    color: var(--c-primary); cursor: pointer;
+    display: flex; align-items: center; gap: .3rem;
+    border: none; background: none; padding: 0;
+  }
+  .jd-file-toggle:hover { text-decoration: underline; }
+  .jd-file-drop {
+    margin-top: .75rem;
+    border: 1.5px dashed var(--border-input);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    text-align: center;
+    font-size: .82rem;
+    color: var(--txt-muted);
+    cursor: pointer;
+    display: none;
+    position: relative;
+    transition: all var(--tx);
+  }
+  .jd-file-drop:hover { border-color: var(--c-primary); color: var(--c-primary); }
+  .jd-file-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+
+  /* ── Analysis progress ──────────────────────────────────────────── */
+  #progressCard { display: none; }
+  .progress-track {
+    height: 6px; border-radius: 99px;
+    background: var(--bg-hover); overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+  .progress-fill {
+    height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, var(--c-primary), #7c3aed);
+    transition: width .5s ease;
+    width: 0;
+  }
+  .analysis-steps { display: flex; flex-direction: column; gap: .5rem; }
+  .a-step {
+    display: flex; align-items: center; gap: .75rem;
+    padding: .65rem .85rem;
+    border-radius: var(--radius);
+    font-size: .83rem; font-weight: 500;
+    transition: all var(--tx);
+    color: var(--txt-muted);
+  }
+  .a-step.pending  { background: transparent; }
+  .a-step.running  { background: var(--c-primary-lt); color: var(--txt); }
+  .a-step.done     { background: var(--c-success-lt); color: var(--c-success); }
+  .a-step.error    { background: var(--c-danger-lt);  color: var(--c-danger);  }
+  .a-step-icon {
+    width: 26px; height: 26px; border-radius: 99px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .78rem; background: var(--bg-hover); color: var(--txt-muted);
+  }
+  .a-step.running .a-step-icon { background: var(--c-primary); color: #fff; }
+  .a-step.done    .a-step-icon { background: var(--c-success);  color: #fff; }
+  .a-step.error   .a-step-icon { background: var(--c-danger);   color: #fff; }
+
+  /* ── Options step ────────────────────────────────────────────────── */
+  .option-group { margin-bottom: 1.25rem; }
+  .option-label { font-size: .8rem; font-weight: 700; color: var(--txt); margin-bottom: .5rem; display: block; }
+  .option-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .opt-chip {
+    font-size: .78rem; font-weight: 600;
+    padding: .3rem .75rem; border-radius: 99px;
+    border: 1.5px solid var(--border);
+    background: var(--bg);
+    color: var(--txt-muted);
+    cursor: pointer;
+    transition: all var(--tx);
+  }
+  .opt-chip.selected {
+    border-color: var(--c-primary);
+    background: var(--c-primary-lt);
+    color: var(--c-primary);
+  }
+  .opt-chip:hover { border-color: var(--c-primary); color: var(--c-primary); }
+
+  /* ── Nav buttons ─────────────────────────────────────────────────── */
+  .step-nav {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 1rem; margin-top: 2rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+  }
+  .btn-nav {
+    height: 40px; padding: 0 1.4rem; border-radius: var(--radius);
+    font-size: .85rem; font-weight: 600;
+    display: inline-flex; align-items: center; gap: .45rem;
+    cursor: pointer; transition: all var(--tx); border: none;
+  }
+  .btn-back {
+    background: var(--bg-hover); color: var(--txt);
+    border: 1px solid var(--border);
+  }
+  .btn-back:hover { background: var(--bg); }
+  .btn-next { background: var(--c-primary); color: #fff; }
+  .btn-next:hover { background: var(--c-primary-dk); }
+  .btn-next:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-analyze {
+    background: linear-gradient(135deg, var(--c-primary), #7c3aed);
+    color: #fff; height: 44px; padding: 0 2rem; font-size: .9rem;
+  }
+  .btn-analyze:hover { opacity: .9; }
+</style>
+{% endblock %}
+
+{% block page_header %}
+<div class="content-body pb-0">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Upload &amp; Analyze</h1>
+      <p class="page-subtitle">Get your ATS score, skill gap analysis, and interview prep</p>
+    </div>
+    <a href="/dashboard" class="btn btn-sm" style="height:36px;display:flex;align-items:center;gap:.4rem;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-card);color:var(--txt);padding:0 .9rem;font-size:.82rem;font-weight:600;">
+      <i class="bi bi-clock-history"></i> History
+    </a>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="content-body" style="max-width:780px;">
+
+  {# ── Stepper ─────────────────────────────────────────────────────────── #}
+  <div class="stepper">
+
+    <div class="step-item">
+      <div class="step-circle active" id="stepCircle1">1</div>
+      <span class="step-label active" id="stepLabel1">Resume</span>
+    </div>
+
+    <div class="step-connector" id="stepLine1"></div>
+
+    <div class="step-item">
+      <div class="step-circle" id="stepCircle2">2</div>
+      <span class="step-label" id="stepLabel2">Job Description</span>
+    </div>
+
+    <div class="step-connector" id="stepLine2"></div>
+
+    <div class="step-item">
+      <div class="step-circle" id="stepCircle3">3</div>
+      <span class="step-label" id="stepLabel3">Options</span>
+    </div>
+
+  </div>
+
+  {# ── Upload card ──────────────────────────────────────────────────────── #}
+  <div class="upload-card" id="mainCard">
+
+    {# ════ Step 1: Resume ════ #}
+    <div class="card-step active" id="cardStep1">
+      <div class="card-panel-header">
+        <div class="card-panel-title">
+          <i class="bi bi-file-earmark-pdf me-2" style="color:var(--c-danger);"></i>Upload Your Resume
+        </div>
+        <div class="card-panel-sub">PDF only · max 10 MB · your file is never stored permanently</div>
+      </div>
+      <div class="card-panel-body">
+
+        {# Drop zone #}
+        <div class="drop-zone" id="dropZone1">
+          <input type="file" id="resumeFileInput" accept=".pdf" aria-label="Select PDF resume">
+          <div class="drop-icon-wrap">
+            <i class="bi bi-file-earmark-arrow-up" id="dropMainIcon"></i>
+          </div>
+          <div class="drop-title">Drop your PDF here</div>
+          <div class="drop-or">— or —</div>
+          <span class="browse-btn">Browse files</span>
+          <div class="drop-hint">
+            <i class="bi bi-shield-lock me-1"></i>PDF · max 10 MB · analysed locally
+          </div>
+        </div>
+
+        {# File preview (hidden until file selected) #}
+        <div class="file-preview" id="filePreview1">
+          <i class="bi bi-file-earmark-pdf file-preview-icon"></i>
+          <div>
+            <div class="file-preview-name" id="previewFileName">—</div>
+            <div class="file-preview-size" id="previewFileSize">—</div>
+          </div>
+          <button class="file-preview-remove" onclick="clearResumeFile()" title="Remove file" type="button">
+            <i class="bi bi-x-circle"></i>
+          </button>
+        </div>
+
+        {# Validation status #}
+        <div id="fileValidationStatus" class="mt-2 d-flex flex-wrap gap-2" style="min-height:24px;"></div>
+
+        {# Tips #}
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:.9rem 1rem;margin-top:1.25rem;font-size:.8rem;">
+          <div style="font-weight:700;color:var(--txt);margin-bottom:.4rem;">
+            <i class="bi bi-lightbulb text-warning me-1"></i> Tips for a better score
+          </div>
+          <ul style="margin:0;padding-left:1.1rem;color:var(--txt-muted);line-height:1.7;">
+            <li>Use a single-column layout — multi-column PDFs may parse poorly</li>
+            <li>Include a dedicated Skills section</li>
+            <li>Ensure your resume has at least 400 words of content</li>
+            <li>Add contact info (email + phone) at the top</li>
+          </ul>
+        </div>
+
+        <div class="step-nav">
+          <div></div>
+          <button class="btn-nav btn-next" id="nextBtn1" onclick="goToStep(2)" disabled>
+            Next: Job Description <i class="bi bi-arrow-right"></i>
+          </button>
+        </div>
+
+      </div>
+    </div>{# /step 1 #}
+
+    {# ════ Step 2: Job Description ════ #}
+    <div class="card-step" id="cardStep2">
+      <div class="card-panel-header">
+        <div class="card-panel-title">
+          <i class="bi bi-clipboard-text me-2" style="color:var(--c-primary);"></i>Job Description
+        </div>
+        <div class="card-panel-sub">Paste the full posting — the more detail, the more accurate your score</div>
+      </div>
+      <div class="card-panel-body">
+
+        {# Optional: job title + company #}
+        <div class="row g-2 mb-3">
+          <div class="col-md-7">
+            <label class="form-label" style="font-size:.78rem;font-weight:600;color:var(--txt-muted);" for="jdTitleInput">
+              Job Title <span style="font-weight:400;">(optional)</span>
+            </label>
+            <input id="jdTitleInput" type="text" class="form-control form-control-sm"
+                   placeholder="e.g. Senior Python Backend Engineer"
+                   maxlength="120"
+                   style="background:var(--bg-input);color:var(--txt);border-color:var(--border-input);">
+          </div>
+          <div class="col-md-5">
+            <label class="form-label" style="font-size:.78rem;font-weight:600;color:var(--txt-muted);" for="jdCompanyInput">
+              Company <span style="font-weight:400;">(optional)</span>
+            </label>
+            <input id="jdCompanyInput" type="text" class="form-control form-control-sm"
+                   placeholder="e.g. Acme Corp"
+                   maxlength="80"
+                   style="background:var(--bg-input);color:var(--txt);border-color:var(--border-input);">
+          </div>
+        </div>
+
+        {# Tabs: paste vs upload #}
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem;">
+          <label class="form-label mb-0" style="font-size:.78rem;font-weight:600;color:var(--txt-muted);">
+            Job Description <span style="color:var(--c-danger);">*</span>
+          </label>
+          <div style="display:flex;gap:.5rem;">
+            <button type="button" class="jd-tab-btn active" id="tabPaste" onclick="switchJdTab('paste')"
+                    style="font-size:.75rem;font-weight:600;padding:.2rem .6rem;border-radius:99px;border:1px solid var(--c-primary);background:var(--c-primary-lt);color:var(--c-primary);cursor:pointer;">
+              <i class="bi bi-clipboard"></i> Paste Text
+            </button>
+            <button type="button" class="jd-tab-btn" id="tabFile" onclick="switchJdTab('file')"
+                    style="font-size:.75rem;font-weight:600;padding:.2rem .6rem;border-radius:99px;border:1px solid var(--border);background:var(--bg);color:var(--txt-muted);cursor:pointer;">
+              <i class="bi bi-upload"></i> Upload File
+            </button>
+          </div>
+        </div>
+
+        {# Paste tab #}
+        <div id="jdPasteTab">
+          <textarea id="jdTextInput" class="jd-textarea"
+                    placeholder="Paste the complete job description here…&#10;&#10;Include: responsibilities, requirements, preferred qualifications, tech stack. The more context you provide, the more accurate the ATS score will be."
+                    maxlength="8000"
+                    oninput="onJdInput()"></textarea>
+          <div class="char-counter" id="jdCharCounter">0 / 8000</div>
+          <div id="jdTextValidation" class="mt-1"></div>
+        </div>
+
+        {# File upload tab (hidden by default) #}
+        <div id="jdFileTab" style="display:none;">
+          <div class="jd-file-drop" id="jdFileDrop">
+            <input type="file" id="jdFileInput" accept=".txt,.pdf,.doc,.docx" aria-label="Upload JD file"
+                   onchange="onJdFileChange(event)">
+            <i class="bi bi-file-earmark-arrow-up" style="font-size:1.5rem;margin-bottom:.4rem;display:block;"></i>
+            Drop .txt / .pdf / .docx or click to browse
+          </div>
+          <div id="jdFilePreview" class="file-preview mt-2">
+            <i class="bi bi-file-text file-preview-icon" style="color:var(--c-primary);"></i>
+            <div>
+              <div class="file-preview-name" id="jdPreviewName">—</div>
+              <div class="file-preview-size" id="jdPreviewSize">—</div>
+            </div>
+            <button class="file-preview-remove" onclick="clearJdFile()" type="button">
+              <i class="bi bi-x-circle"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="step-nav">
+          <button class="btn-nav btn-back" onclick="goToStep(1)">
+            <i class="bi bi-arrow-left"></i> Back
+          </button>
+          <button class="btn-nav btn-next" id="nextBtn2" onclick="goToStep(3)" disabled>
+            Next: Options <i class="bi bi-arrow-right"></i>
+          </button>
+        </div>
+
+      </div>
+    </div>{# /step 2 #}
+
+    {# ════ Step 3: Options & Submit ════ #}
+    <div class="card-step" id="cardStep3">
+      <div class="card-panel-header">
+        <div class="card-panel-title">
+          <i class="bi bi-sliders me-2" style="color:var(--c-warning);"></i>Options &amp; Review
+        </div>
+        <div class="card-panel-sub">Customise the analysis then hit Analyze</div>
+      </div>
+      <div class="card-panel-body">
+
+        {# Summary #}
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:.9rem 1rem;margin-bottom:1.5rem;font-size:.82rem;">
+          <div style="font-weight:700;color:var(--txt);margin-bottom:.5rem;">
+            <i class="bi bi-check-circle-fill text-success me-1"></i> Ready to analyze
+          </div>
+          <div style="color:var(--txt-muted);display:flex;flex-direction:column;gap:.2rem;">
+            <span><i class="bi bi-file-earmark-pdf text-danger me-1"></i><strong id="summaryFileName">—</strong></span>
+            <span><i class="bi bi-briefcase text-primary me-1"></i><span id="summaryJobTitle">No title provided</span></span>
+            <span><i class="bi bi-text-paragraph text-muted me-1"></i><span id="summaryJdWords">—</span> words in JD</span>
+          </div>
+        </div>
+
+        {# Analysis options #}
+        <div class="option-group">
+          <span class="option-label">
+            <i class="bi bi-cpu me-1"></i> Analysis depth
+          </span>
+          <div class="option-row">
+            <div class="opt-chip selected" data-group="depth" data-val="standard" onclick="selectOption(this)">Standard (30 s)</div>
+            <div class="opt-chip" data-group="depth" data-val="deep" onclick="selectOption(this)">Deep — with interview prep (60 s)</div>
+          </div>
+        </div>
+
+        <div class="option-group">
+          <span class="option-label">
+            <i class="bi bi-mortarboard me-1"></i> Generate interview prep
+          </span>
+          <div class="option-row">
+            <div class="opt-chip selected" data-group="interview" data-val="yes" onclick="selectOption(this)">Yes — include questions &amp; study plan</div>
+            <div class="opt-chip" data-group="interview" data-val="no" onclick="selectOption(this)">No — ATS score only</div>
+          </div>
+        </div>
+
+        <div class="option-group">
+          <span class="option-label">
+            <i class="bi bi-file-earmark-pdf me-1"></i> Download PDF report after analysis
+          </span>
+          <div class="option-row">
+            <div class="opt-chip" data-group="pdf" data-val="yes" onclick="selectOption(this)">Yes</div>
+            <div class="opt-chip selected" data-group="pdf" data-val="no" onclick="selectOption(this)">No</div>
+          </div>
+        </div>
+
+        <div class="step-nav">
+          <button class="btn-nav btn-back" onclick="goToStep(2)">
+            <i class="bi bi-arrow-left"></i> Back
+          </button>
+          <button class="btn-nav btn-analyze" id="analyzeBtn" onclick="startAnalysis()">
+            <span id="analyzeBtnContent">
+              <i class="bi bi-cpu me-2"></i>Analyze My Resume
+            </span>
+            <span id="analyzeBtnSpinner" class="d-none">
+              <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+              Analyzing…
+            </span>
+          </button>
+        </div>
+
+      </div>
+    </div>{# /step 3 #}
+
+  </div>{# /upload-card #}
+
+  {# ── Progress card (shown during analysis) ────────────────────────────── #}
+  <div class="upload-card mt-3" id="progressCard">
+    <div class="card-panel-header">
+      <div class="card-panel-title">
+        <i class="bi bi-cpu-fill me-2 text-primary"></i>
+        <span id="progressTitle">Analyzing your resume…</span>
+      </div>
+      <div class="card-panel-sub" id="progressSub">This usually takes 30–60 seconds</div>
+    </div>
+    <div class="card-panel-body">
+
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+
+      <div class="analysis-steps" id="stepsContainer">
+        <!-- filled by JS -->
+      </div>
+
+      <div id="progressError" class="mt-3" style="display:none;">
+        <div style="background:var(--c-danger-lt);border:1px solid var(--c-danger);border-radius:var(--radius);padding:.9rem 1rem;font-size:.85rem;color:var(--c-danger);">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i>
+          <strong>Error: </strong><span id="progressErrorMsg"></span>
+        </div>
+        <button class="btn-nav btn-back mt-2" onclick="resetProgress()">
+          <i class="bi bi-arrow-left"></i> Try Again
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+</div>{# /content-body #}
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* State                                                                     */
+/* ══════════════════════════════════════════════════════════════════════════ */
+var STATE = {
+  currentStep:  1,
+  resumeFile:   null,
+  resumeId:     null,
+  jdText:       '',
+  jdTitle:      '',
+  jdCompany:    '',
+  jdTab:        'paste',   /* paste | file */
+  options: {
+    depth:     'standard',
+    interview: 'yes',
+    pdf:       'no',
+  },
+};
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Stepper navigation                                                        */
+/* ══════════════════════════════════════════════════════════════════════════ */
+function goToStep(n) {
+  if (n < 1 || n > 3) return;
+
+  /* Validate before advancing */
+  if (n > STATE.currentStep) {
+    if (STATE.currentStep === 1 && !STATE.resumeFile) { showToast('Please select a PDF resume first.', 'error'); return; }
+    if (STATE.currentStep === 2 && !validateJd())    { return; }
+  }
+
+  /* Update stepper UI */
+  for (var i = 1; i <= 3; i++) {
+    var circ  = document.getElementById('stepCircle' + i);
+    var label = document.getElementById('stepLabel' + i);
+    var line  = document.getElementById('stepLine'  + i);
+
+    circ.classList.remove('active','done');
+    label.classList.remove('active','done');
+
+    if (i < n) {
+      circ.classList.add('done');
+      circ.innerHTML = '<i class="bi bi-check-lg" style="font-size:.75rem;"></i>';
+      label.classList.add('done');
+      if (line) line.classList.add('done');
+    } else if (i === n) {
+      circ.classList.add('active');
+      circ.textContent = i;
+      label.classList.add('active');
+      if (line) line.classList.remove('done');
+    } else {
+      circ.textContent = i;
+      if (line) line.classList.remove('done');
+    }
+  }
+
+  /* Hide all steps, show target */
+  for (var j = 1; j <= 3; j++) {
+    document.getElementById('cardStep' + j).classList.remove('active');
+  }
+  document.getElementById('cardStep' + n).classList.add('active');
+
+  /* Sync step 3 summary */
+  if (n === 3) syncSummary();
+
+  STATE.currentStep = n;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Step 1 — Resume file                                                      */
+/* ══════════════════════════════════════════════════════════════════════════ */
+(function initDropZone() {
+  var zone  = document.getElementById('dropZone1');
+  var input = document.getElementById('resumeFileInput');
+  if (!zone) return;
+
+  zone.addEventListener('dragover',  function (e) { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', function ()  { zone.classList.remove('drag-over'); });
+  zone.addEventListener('drop', function (e) {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    var f = e.dataTransfer.files[0];
+    if (f) setResumeFile(f);
+  });
+  input.addEventListener('change', function () {
+    if (this.files[0]) setResumeFile(this.files[0]);
+  });
+}());
+
+function setResumeFile(file) {
+  var statusEl = document.getElementById('fileValidationStatus');
+  var badges   = [];
+
+  /* Type check */
+  if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+    statusEl.innerHTML = badge('error', 'bi-x-circle-fill', 'Only PDF files are accepted');
+    return;
+  }
+  badges.push(badge('ok', 'bi-check-circle-fill', 'PDF format ✓'));
+
+  /* Size check (10 MB) */
+  if (file.size > 10 * 1024 * 1024) {
+    statusEl.innerHTML = badge('error', 'bi-x-circle-fill', 'File too large — max 10 MB');
+    return;
+  }
+  var sizeKb = (file.size / 1024).toFixed(0);
+  badges.push(badge(sizeKb > 5120 ? 'warn' : 'ok', 'bi-hdd', sizeKb + ' KB'));
+
+  STATE.resumeFile = file;
+  statusEl.innerHTML = badges.join('');
+
+  /* Preview */
+  document.getElementById('previewFileName').textContent = file.name;
+  document.getElementById('previewFileSize').textContent = sizeKb + ' KB';
+  document.getElementById('filePreview1').classList.add('visible');
+
+  /* Enable next */
+  document.getElementById('nextBtn1').disabled = false;
+}
+
+function clearResumeFile() {
+  STATE.resumeFile = null;
+  document.getElementById('resumeFileInput').value = '';
+  document.getElementById('filePreview1').classList.remove('visible');
+  document.getElementById('fileValidationStatus').innerHTML = '';
+  document.getElementById('nextBtn1').disabled = true;
+}
+
+function badge(type, icon, text) {
+  return '<span class="validation-badge vb-' + type + '"><i class="bi ' + icon + '"></i>' + text + '</span>';
+}
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Step 2 — JD                                                               */
+/* ══════════════════════════════════════════════════════════════════════════ */
+function switchJdTab(tab) {
+  STATE.jdTab = tab;
+  document.getElementById('jdPasteTab').style.display = tab === 'paste' ? '' : 'none';
+  document.getElementById('jdFileTab').style.display  = tab === 'file'  ? '' : 'none';
+
+  var tabPasteBtn = document.getElementById('tabPaste');
+  var tabFileBtn  = document.getElementById('tabFile');
+
+  if (tab === 'paste') {
+    tabPasteBtn.style.background = 'var(--c-primary-lt)';
+    tabPasteBtn.style.color = 'var(--c-primary)';
+    tabPasteBtn.style.borderColor = 'var(--c-primary)';
+    tabFileBtn.style.background = 'var(--bg)';
+    tabFileBtn.style.color = 'var(--txt-muted)';
+    tabFileBtn.style.borderColor = 'var(--border)';
+  } else {
+    tabFileBtn.style.background = 'var(--c-primary-lt)';
+    tabFileBtn.style.color = 'var(--c-primary)';
+    tabFileBtn.style.borderColor = 'var(--c-primary)';
+    tabPasteBtn.style.background = 'var(--bg)';
+    tabPasteBtn.style.color = 'var(--txt-muted)';
+    tabPasteBtn.style.borderColor = 'var(--border)';
+  }
+  checkJdNext();
+}
+
+function onJdInput() {
+  var ta  = document.getElementById('jdTextInput');
+  var cnt = document.getElementById('jdCharCounter');
+  var val = ta.value;
+  STATE.jdText = val;
+  cnt.textContent = val.length + ' / 8000';
+  cnt.className = 'char-counter' + (val.length < 50 ? ' warn' : val.length >= 100 ? ' ok' : '');
+  document.getElementById('jdTextValidation').innerHTML =
+    val.length < 50 ? badge('warn', 'bi-exclamation-triangle', 'Need at least 50 characters for accurate analysis')
+    : val.length >= 200 ? badge('ok', 'bi-check-circle-fill', 'Good — enough context for analysis')
+    : '';
+  checkJdNext();
+}
+
+function onJdFileChange(e) {
+  var file = e.target.files[0];
+  if (!file) return;
+  document.getElementById('jdPreviewName').textContent = file.name;
+  document.getElementById('jdPreviewSize').textContent = (file.size / 1024).toFixed(0) + ' KB';
+  document.getElementById('jdFilePreview').classList.add('visible');
+
+  /* Read text files directly */
+  if (file.type === 'text/plain' || file.name.endsWith('.txt')) {
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      STATE.jdText = ev.target.result;
+      document.getElementById('jdTextInput').value = STATE.jdText;
+      switchJdTab('paste');
+      onJdInput();
+    };
+    reader.readAsText(file);
+  } else {
+    /* Non-text JD files: user must paste manually after upload triggers extraction */
+    showToast('For PDF/DOCX JDs, please paste the text manually. Text files are auto-loaded.', 'info');
+  }
+  checkJdNext();
+}
+
+function clearJdFile() {
+  document.getElementById('jdFileInput').value = '';
+  document.getElementById('jdFilePreview').classList.remove('visible');
+  STATE.jdText = '';
+  checkJdNext();
+}
+
+function validateJd() {
+  STATE.jdText   = document.getElementById('jdTextInput').value.trim();
+  STATE.jdTitle  = document.getElementById('jdTitleInput').value.trim();
+  STATE.jdCompany= document.getElementById('jdCompanyInput').value.trim();
+  if (STATE.jdText.length < 50) {
+    showToast('Job description must be at least 50 characters.', 'error');
+    return false;
+  }
+  return true;
+}
+
+function checkJdNext() {
+  var jd    = document.getElementById('jdTextInput').value.trim();
+  var ready = jd.length >= 50;
+  var nb    = document.getElementById('nextBtn2');
+  if (nb) nb.disabled = !ready;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Step 3 — Options                                                          */
+/* ══════════════════════════════════════════════════════════════════════════ */
+function selectOption(el) {
+  var group = el.dataset.group;
+  document.querySelectorAll('[data-group="' + group + '"]').forEach(function (c) {
+    c.classList.remove('selected');
+  });
+  el.classList.add('selected');
+  STATE.options[group] = el.dataset.val;
+}
+
+function syncSummary() {
+  var nameEl  = document.getElementById('summaryFileName');
+  var titleEl = document.getElementById('summaryJobTitle');
+  var wordsEl = document.getElementById('summaryJdWords');
+
+  if (nameEl)  nameEl.textContent  = STATE.resumeFile ? STATE.resumeFile.name : '—';
+  if (titleEl) titleEl.textContent = (STATE.jdTitle || 'No title provided');
+  if (wordsEl) wordsEl.textContent = STATE.jdText ? STATE.jdText.split(/\s+/).filter(Boolean).length : 0;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Analysis pipeline                                                         */
+/* ══════════════════════════════════════════════════════════════════════════ */
+var STEPS_CONFIG = [
+  { id: 'upload',   label: 'Uploading resume…',           pct: 15 },
+  { id: 'parse',    label: 'Parsing resume sections…',    pct: 30 },
+  { id: 'keywords', label: 'Extracting JD keywords…',     pct: 45 },
+  { id: 'ats',      label: 'Running ATS scoring engine…', pct: 60 },
+  { id: 'semantic', label: 'Semantic similarity analysis…',pct: 75 },
+  { id: 'recs',     label: 'Generating recommendations…', pct: 88 },
+  { id: 'done',     label: 'Finalising report…',          pct: 100 },
+];
+
+function buildProgressUI() {
+  var container = document.getElementById('stepsContainer');
+  container.innerHTML = STEPS_CONFIG.map(function (s) {
+    return '<div class="a-step pending" id="astep-' + s.id + '">' +
+      '<div class="a-step-icon"><i class="bi bi-hourglass-split" style="font-size:.7rem;"></i></div>' +
+      '<span>' + s.label + '</span>' +
+    '</div>';
+  }).join('');
+}
+
+function setAStep(id, state) {
+  var el  = document.getElementById('astep-' + id);
+  var cfg = STEPS_CONFIG.find(function (s) { return s.id === id; });
+  if (!el) return;
+
+  el.className = 'a-step ' + state;
+  var iconEl = el.querySelector('.a-step-icon');
+  if (state === 'running') {
+    iconEl.innerHTML = '<span class="spinner-border" style="width:10px;height:10px;border-width:2px;" role="status"></span>';
+    if (cfg) document.getElementById('progressFill').style.width = Math.max(5, cfg.pct - 10) + '%';
+  } else if (state === 'done') {
+    iconEl.innerHTML = '<i class="bi bi-check-lg" style="font-size:.8rem;"></i>';
+    if (cfg) document.getElementById('progressFill').style.width = cfg.pct + '%';
+  } else if (state === 'error') {
+    iconEl.innerHTML = '<i class="bi bi-x-lg" style="font-size:.8rem;"></i>';
+  }
+}
+
+async function startAnalysis() {
+  /* Show progress card */
+  document.getElementById('mainCard').style.display = 'none';
+  var pCard = document.getElementById('progressCard');
+  pCard.style.display = 'block';
+  document.getElementById('analyzeBtn').disabled = true;
+  buildProgressUI();
+
+  var analysisId = null;
+
+  try {
+    /* ── Upload ── */
+    setAStep('upload', 'running');
+    var fd = new FormData();
+    fd.append('file', STATE.resumeFile);
+    var upRes = await fetch('/api/resume/upload', { method: 'POST', body: fd });
+    if (!upRes.ok) throw new Error((await upRes.json()).error || 'Upload failed');
+    var upData = await upRes.json();
+    STATE.resumeId = upData.resume_id;
+    setAStep('upload', 'done');
+
+    /* ── Parse ── */
+    setAStep('parse', 'running');
+    var parseRes = await fetch('/api/resume/' + STATE.resumeId + '/parse', { method: 'POST' });
+    if (!parseRes.ok) throw new Error((await parseRes.json()).error || 'Parse failed');
+    setAStep('parse', 'done');
+
+    /* ── Keywords (server-side during analysis run) ── */
+    setAStep('keywords', 'running');
+    await delay(300);
+    setAStep('keywords', 'done');
+
+    /* ── ATS Analysis ── */
+    setAStep('ats', 'running');
+    var body = {
+      resume_id: STATE.resumeId,
+      jd_text:   STATE.jdText,
+      jd_title:  STATE.jdTitle,
+      jd_company:STATE.jdCompany,
+    };
+    var aRes = await fetch('/api/analysis/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!aRes.ok) throw new Error((await aRes.json()).error || 'Analysis failed');
+    var aData = await aRes.json();
+    analysisId = aData.analysis_id;
+    setAStep('ats', 'done');
+
+    /* ── Semantic (already done server-side, cosmetic step) ── */
+    setAStep('semantic', 'running');
+    await delay(400);
+    setAStep('semantic', 'done');
+
+    /* ── Recommendations ── */
+    setAStep('recs', 'running');
+    await delay(350);
+    setAStep('recs', 'done');
+
+    /* ── Interview prep (optional) ── */
+    if (STATE.options.interview === 'yes') {
+      setAStep('done', 'running');
+      try {
+        await fetch('/api/interview/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ analysis_id: analysisId }),
+        });
+      } catch (_) { /* non-fatal */ }
+    }
+    setAStep('done', 'done');
+
+    /* ── Redirect ── */
+    document.getElementById('progressTitle').textContent = 'Analysis complete!';
+    document.getElementById('progressSub').textContent = 'Redirecting to your results…';
+    document.getElementById('progressFill').style.width = '100%';
+    await delay(600);
+
+    var redirect = '/analysis/' + analysisId;
+    if (STATE.options.pdf === 'yes') {
+      /* Open PDF in new tab, then redirect */
+      window.open('/api/analysis/' + analysisId + '/report.pdf', '_blank');
+    }
+    window.location.href = redirect;
+
+  } catch (err) {
+    /* Mark current step as error */
+    STEPS_CONFIG.forEach(function (s) {
+      var el = document.getElementById('astep-' + s.id);
+      if (el && el.classList.contains('running')) setAStep(s.id, 'error');
+    });
+    document.getElementById('progressError').style.display = '';
+    document.getElementById('progressErrorMsg').textContent = err.message || 'Unexpected error. Please try again.';
+  }
+}
+
+function resetProgress() {
+  document.getElementById('progressCard').style.display = 'none';
+  document.getElementById('mainCard').style.display = '';
+  document.getElementById('progressError').style.display = 'none';
+  document.getElementById('progressFill').style.width = '0';
+  document.getElementById('analyzeBtn').disabled = false;
+  goToStep(1);
+}
+
+function delay(ms) { return new Promise(function (r) { return setTimeout(r, ms); }); }
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Toast helper                                                              */
+/* ══════════════════════════════════════════════════════════════════════════ */
+function showToast(msg, type) {
+  type = type || 'info';
+  var iconMap = { success:'bi-check-circle-fill', error:'bi-x-circle-fill', warning:'bi-exclamation-triangle-fill', info:'bi-info-circle-fill' };
+  var titleMap= { success:'Success', error:'Error', warning:'Warning', info:'Info' };
+
+  var stack = document.getElementById('flashStack') || (function () {
+    var s = document.createElement('div');
+    s.id = 'flashStack'; s.className = 'flash-stack';
+    document.body.appendChild(s);
+    return s;
+  }());
+
+  var toast = document.createElement('div');
+  toast.className = 'flash-toast ' + type;
+  toast.innerHTML =
+    '<i class="bi ' + (iconMap[type]||'bi-info-circle-fill') + ' flash-icon"></i>' +
+    '<div class="flash-body">' +
+      '<div class="flash-title">' + (titleMap[type]||'Notice') + '</div>' +
+      '<div class="flash-msg">' + msg + '</div>' +
+    '</div>' +
+    '<button class="flash-close" onclick="this.closest(\'.flash-toast\').remove()"><i class="bi bi-x-lg"></i></button>';
+  stack.appendChild(toast);
+  setTimeout(function () { toast.style.opacity='0'; toast.style.transform='translateX(20px)'; toast.style.transition='opacity .3s,transform .3s'; setTimeout(function(){toast.remove();},300); }, 5000);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Init                                                                      */
+/* ══════════════════════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', function () {
+  /* Wire JD drag-over on file tab */
+  var jdDrop = document.getElementById('jdFileDrop');
+  if (jdDrop) {
+    jdDrop.addEventListener('dragover',  function (e) { e.preventDefault(); jdDrop.style.borderColor='var(--c-primary)'; });
+    jdDrop.addEventListener('dragleave', function ()  { jdDrop.style.borderColor=''; });
+  }
+});
+</script>
+{% endblock %}

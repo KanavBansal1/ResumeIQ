@@ -1,0 +1,765 @@
+{% extends "base.html" %}
+{% block title %}AI Interview Coach{% endblock %}
+
+{# ────────────────────────────────────────────────────────────────────────── #}
+{% block head %}
+<style>
+/* ── Full-height chat shell ────────────────────────────────────── */
+.chat-shell {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--navbar-h) - 4rem);
+  min-height: 520px;
+}
+
+/* ── Context (JD) panel ────────────────────────────────────────── */
+.ctx-bar {
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  transition: all var(--tx);
+  flex-shrink: 0;
+}
+.ctx-toggle {
+  padding: .6rem 1rem;
+  cursor: pointer;
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--txt-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+  transition: color var(--tx);
+}
+.ctx-toggle:hover { color: var(--txt); }
+.ctx-toggle .chevron { transition: transform .2s ease; }
+.ctx-toggle.open .chevron { transform: rotate(180deg); }
+.ctx-body {
+  padding: .75rem 1rem 1rem;
+  display: none;
+  border-top: 1px solid var(--border);
+}
+.ctx-body.visible { display: block; animation: slideDown .2s ease; }
+.ctx-textarea {
+  width: 100%;
+  min-height: 90px; max-height: 200px;
+  resize: vertical;
+  padding: .65rem .85rem;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--txt);
+  font-size: .82rem;
+  font-family: inherit;
+  line-height: 1.55;
+  transition: border-color var(--tx), box-shadow var(--tx);
+}
+.ctx-textarea:focus {
+  outline: none;
+  border-color: var(--c-primary);
+  box-shadow: 0 0 0 3px rgba(var(--c-primary-rgb),.12);
+}
+.ctx-hint { font-size: .7rem; color: var(--txt-muted); margin-top: .3rem; }
+.ctx-badge {
+  font-size: .65rem; font-weight: 700;
+  background: var(--c-success-lt); color: var(--c-success);
+  border-radius: 99px; padding: .1rem .45rem;
+  display: none;
+}
+
+/* ── Quick action chips ────────────────────────────────────────── */
+.chips-bar {
+  padding: .6rem 1rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  flex-shrink: 0;
+  background: var(--bg-card);
+}
+.q-chip {
+  font-size: .73rem; font-weight: 600;
+  padding: .28rem .7rem; border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--bg); color: var(--txt-muted);
+  cursor: pointer; white-space: nowrap;
+  transition: all var(--tx);
+}
+.q-chip:hover, .q-chip:focus {
+  border-color: var(--c-primary);
+  background: var(--c-primary-lt);
+  color: var(--c-primary);
+  outline: none;
+}
+
+/* ── Messages window ───────────────────────────────────────────── */
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: .8rem;
+  scroll-behavior: smooth;
+}
+
+/* ── Message rows ──────────────────────────────────────────────── */
+.msg-row {
+  display: flex;
+  gap: .55rem;
+  align-items: flex-end;
+  max-width: 88%;
+  animation: fadeInUp .22s ease both;
+}
+.msg-row.user { margin-left: auto; flex-direction: row-reverse; }
+.msg-row.bot  { margin-right: auto; }
+
+.msg-avatar {
+  width: 30px; height: 30px; border-radius: 99px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: .8rem;
+}
+.msg-avatar.bot  { background: var(--c-primary); color: #fff; }
+.msg-avatar.user { background: var(--bg-hover); color: var(--txt-muted); border: 1px solid var(--border); }
+
+/* ── Bubble ─────────────────────────────────────────────────────── */
+.msg-bubble {
+  padding: .65rem .9rem;
+  border-radius: var(--radius-lg);
+  font-size: .84rem;
+  line-height: 1.6;
+  word-wrap: break-word;
+  max-width: 100%;
+  position: relative;
+}
+.msg-bubble.user {
+  background: linear-gradient(135deg, var(--c-primary), #7c3aed);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+.msg-bubble.bot {
+  background: var(--bg-card);
+  color: var(--txt);
+  border: 1px solid var(--border);
+  border-bottom-left-radius: 4px;
+  box-shadow: var(--shadow-sm);
+}
+/* Markdown rendering inside bot bubbles */
+.msg-bubble.bot strong { color: var(--c-primary); font-weight: 700; }
+.msg-bubble.bot em     { font-style: italic; opacity: .85; }
+.msg-bubble.bot code   {
+  background: var(--bg-hover); color: var(--c-danger);
+  padding: .1em .35em; border-radius: 4px; font-size: .8em; font-family: monospace;
+}
+.msg-bubble.bot .md-list-item { display: block; padding-left: .5rem; margin-bottom: .2rem; }
+
+/* ── Copy button ────────────────────────────────────────────────── */
+.btn-copy {
+  position: absolute; top: .4rem; right: .4rem;
+  display: none;
+  background: rgba(0,0,0,.10); border: none; border-radius: 4px;
+  padding: .15rem .4rem; font-size: .64rem; cursor: pointer;
+  color: var(--txt-muted); transition: background var(--tx);
+  align-items: center; gap: .2rem;
+}
+.msg-bubble.bot:hover .btn-copy { display: inline-flex; }
+.btn-copy:hover { background: rgba(0,0,0,.22); }
+
+/* ── Timestamp ──────────────────────────────────────────────────── */
+.msg-time { font-size: .67rem; color: var(--txt-light); margin-top: .2rem; padding: 0 .1rem; }
+.msg-row.user .msg-time { text-align: right; }
+.msg-row.bot  .msg-time { text-align: left;  }
+
+/* ── Typing indicator ───────────────────────────────────────────── */
+.typing-dots { display: flex; gap: 4px; align-items: center; padding: .3rem .1rem; }
+.typing-dot {
+  width: 7px; height: 7px; border-radius: 99px; background: var(--txt-muted);
+  animation: dotBounce 1.3s ease infinite;
+}
+.typing-dot:nth-child(2) { animation-delay: .15s; }
+.typing-dot:nth-child(3) { animation-delay: .30s; }
+@keyframes dotBounce {
+  0%, 80%, 100% { transform: translateY(0); opacity: .5; }
+  40%           { transform: translateY(-5px); opacity: 1; }
+}
+
+/* ── Input area ─────────────────────────────────────────────────── */
+.chat-input-area {
+  padding: .7rem 1rem;
+  background: var(--bg-card);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: flex-end;
+  gap: .6rem;
+  flex-shrink: 0;
+}
+.chat-textarea {
+  flex: 1;
+  min-height: 40px; max-height: 130px;
+  padding: .55rem .85rem;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-lg);
+  background: var(--bg-input);
+  color: var(--txt);
+  font-size: .85rem;
+  font-family: inherit;
+  line-height: 1.5;
+  resize: none;
+  overflow-y: auto;
+  transition: border-color var(--tx), box-shadow var(--tx);
+}
+.chat-textarea:focus {
+  outline: none;
+  border-color: var(--c-primary);
+  box-shadow: 0 0 0 3px rgba(var(--c-primary-rgb),.12);
+}
+.chat-textarea::placeholder { color: var(--txt-light); }
+
+.btn-send {
+  width: 42px; height: 42px; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--c-primary), #7c3aed);
+  color: #fff; border: none; border-radius: var(--radius-lg);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1rem; cursor: pointer;
+  transition: opacity .18s, transform .18s, box-shadow .18s;
+  box-shadow: 0 2px 8px rgba(var(--c-primary-rgb),.35);
+}
+.btn-send:hover:not(:disabled) { opacity: .9; transform: scale(1.06); }
+.btn-send:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+
+/* ── Char counter ───────────────────────────────────────────────── */
+.char-hint { font-size: .68rem; color: var(--txt-light); text-align: right;
+             padding: 0 .25rem .15rem; flex-shrink: 0; align-self: flex-end; }
+
+/* ── Error bubble ───────────────────────────────────────────────── */
+.msg-bubble.error {
+  background: var(--c-danger-lt);
+  border-color: var(--c-danger);
+  color: var(--c-danger);
+}
+
+/* ── Generate questions panel ───────────────────────────────────── */
+.q-panel {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); margin-top: 1rem;
+  overflow: hidden; animation: fadeInUp .3s ease;
+}
+.q-section-header {
+  font-size: .72rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .06em; padding: .6rem 1rem .3rem;
+}
+.q-item {
+  padding: .55rem 1rem; border-bottom: 1px solid var(--border);
+  font-size: .83rem; color: var(--txt); line-height: 1.5;
+}
+.q-item:last-child { border-bottom: none; }
+.q-hint-text { font-size: .75rem; color: var(--txt-muted); margin-top: .2rem; }
+
+/* ── Animations ─────────────────────────────────────────────────── */
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Mobile ─────────────────────────────────────────────────────── */
+@media (max-width: 575.98px) {
+  .chat-shell { height: calc(100vh - var(--navbar-h) - 3rem); }
+  .msg-row    { max-width: 96%; }
+  .chips-bar  { gap: .25rem; }
+  .q-chip     { font-size: .7rem; padding: .22rem .55rem; }
+}
+
+/* ── Print: hide chrome ─────────────────────────────────────────── */
+@media print {
+  .chips-bar, .ctx-bar, .chat-input-area { display: none !important; }
+}
+</style>
+{% endblock %}
+
+{# ────────────────────────────────────────────────────────────────────────── #}
+{% block page_header %}
+<div class="content-body pb-0">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">
+        <i class="bi bi-robot me-2" style="color:var(--c-primary);"></i>AI Interview Coach
+      </h1>
+      <p class="page-subtitle">
+        Powered by <strong>Groq</strong> ·
+        <span id="modelBadge" style="font-size:.73rem;background:var(--c-primary-lt);color:var(--c-primary);padding:.1rem .45rem;border-radius:99px;">llama-3.3-70b-versatile</span>
+        · Multi-turn context-aware coaching
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <button onclick="clearChat()" class="btn btn-sm btn-ghost" style="height:34px;">
+        <i class="bi bi-trash me-1"></i>Clear Chat
+      </button>
+      <button onclick="exportChat()" class="btn btn-sm btn-ghost" style="height:34px;">
+        <i class="bi bi-download me-1"></i>Export
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{# ────────────────────────────────────────────────────────────────────────── #}
+{% block content %}
+<div class="content-body pt-0">
+<div class="panel chat-shell">
+
+  {# ── Job Description context (collapsible) ──────────────────────────── #}
+  <div class="ctx-bar">
+    <div class="ctx-toggle" id="ctxToggle" onclick="toggleCtx()" role="button" tabindex="0"
+         onkeydown="if(event.key==='Enter')toggleCtx()">
+      <span>
+        <i class="bi bi-clipboard-text me-2"></i>
+        <strong>Job Description Context</strong>
+        <span style="font-weight:400;color:var(--txt-muted);"> — paste here for personalised coaching</span>
+        <span class="ctx-badge" id="ctxBadge">✓ Context set</span>
+      </span>
+      <i class="bi bi-chevron-down chevron"></i>
+    </div>
+    <div class="ctx-body" id="ctxBody">
+      <textarea id="jdInput" class="ctx-textarea"
+                placeholder="Paste the job description here…&#10;&#10;The AI will use this to generate personalised interview questions, tailor coaching advice, and give role-specific tips."
+                oninput="onJdChange()"></textarea>
+      <div class="ctx-hint">
+        <i class="bi bi-shield-lock me-1"></i>
+        Your job description is sent only to Groq's API for processing and is never stored permanently.
+      </div>
+    </div>
+  </div>
+
+  {# ── Quick action chips ─────────────────────────────────────────────── #}
+  <div class="chips-bar" role="toolbar" aria-label="Quick actions">
+    <button class="q-chip" onclick="quickSend('Generate 5 technical interview questions with hints')">
+      <i class="bi bi-code-slash me-1"></i>Technical Qs
+    </button>
+    <button class="q-chip" onclick="quickSend('Give me 5 HR and behavioral interview questions using STAR format with model answer guidance')">
+      <i class="bi bi-people me-1"></i>HR Questions
+    </button>
+    <button class="q-chip" onclick="quickSend('What are 5 situational interview questions I should prepare for this role?')">
+      <i class="bi bi-lightning me-1"></i>Situational
+    </button>
+    <button class="q-chip" onclick="quickSend('What system design concepts should I prepare for this role? Give me 3 likely questions')">
+      <i class="bi bi-diagram-3 me-1"></i>System Design
+    </button>
+    <button class="q-chip" onclick="quickSend('Give me the top 5 tips to ace the interview for this role')">
+      <i class="bi bi-lightbulb me-1"></i>Interview Tips
+    </button>
+    <button class="q-chip" onclick="quickSend('What salary range should I aim for and how should I negotiate?')">
+      <i class="bi bi-cash-coin me-1"></i>Salary Tips
+    </button>
+    <button class="q-chip" id="genQsBtn" onclick="generateFullQuestionSet()"
+            style="border-color:var(--c-primary);color:var(--c-primary);background:var(--c-primary-lt);">
+      <i class="bi bi-stars me-1"></i>Full Question Set
+    </button>
+  </div>
+
+  {# ── Messages ───────────────────────────────────────────────────────── #}
+  <div class="chat-messages" id="chatMessages" role="log" aria-live="polite" aria-label="Chat messages">
+
+    {# Welcome message — rendered server-side #}
+    <div class="msg-row bot">
+      <div class="msg-avatar bot"><i class="bi bi-robot"></i></div>
+      <div>
+        <div class="msg-bubble bot">
+          <button class="btn-copy" onclick="copyBubble(this)" title="Copy message">
+            <i class="bi bi-copy"></i> Copy
+          </button>
+          👋 <strong>Hello! I'm your AI Interview Coach.</strong><br><br>
+          I can help you:<br>
+          &bull; Generate <strong>personalised interview questions</strong> from job descriptions<br>
+          &bull; Provide <strong>model answers</strong> and coaching frameworks<br>
+          &bull; Prepare for <strong>technical, HR, and situational</strong> rounds<br>
+          &bull; Give <strong>system design</strong> and DSA guidance<br>
+          &bull; Offer <strong>salary negotiation</strong> tips<br><br>
+          💡 <em>Tip: Paste a job description above and click <strong>Full Question Set</strong> to get a complete, personalised prep kit instantly!</em>
+        </div>
+        <div class="msg-time">Now</div>
+      </div>
+    </div>
+
+  </div>{# /chat-messages #}
+
+  {# ── Input area ─────────────────────────────────────────────────────── #}
+  <div class="chat-input-area">
+    <textarea id="msgInput" class="chat-textarea" rows="1"
+              placeholder="Ask anything about interview prep… (Enter to send, Shift+Enter for new line)"
+              aria-label="Chat message"
+              oninput="autoResize(this); updateCharCount(this)"
+              onkeydown="handleInputKey(event)"></textarea>
+    <button class="btn-send" id="sendBtn" onclick="sendUserMessage()" aria-label="Send message" title="Send (Enter)">
+      <i class="bi bi-send-fill" id="sendIcon"></i>
+    </button>
+  </div>
+
+</div>{# /chat-shell #}
+</div>{# /content-body #}
+{% endblock %}
+
+{# ────────────────────────────────────────────────────────────────────────── #}
+{% block scripts %}
+<script>
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* State                                                                     */
+/* ══════════════════════════════════════════════════════════════════════════ */
+var history_   = [];   /* [{role:'user'|'assistant', content:'...'}] */
+var isLoading  = false;
+var msgCount   = 0;
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* DOM refs                                                                  */
+/* ══════════════════════════════════════════════════════════════════════════ */
+var $msgs    = document.getElementById('chatMessages');
+var $input   = document.getElementById('msgInput');
+var $sendBtn = document.getElementById('sendBtn');
+var $sendIco = document.getElementById('sendIcon');
+var $jd      = document.getElementById('jdInput');
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Helpers                                                                   */
+/* ══════════════════════════════════════════════════════════════════════════ */
+function nowTime() {
+  return new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+}
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* Minimal markdown → safe HTML for bot messages */
+function md(text) {
+  return esc(text)
+    /* headings → bold */
+    .replace(/^#{1,3}\s+(.+)$/gm, '<strong>$1</strong>')
+    /* **bold** */
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    /* *italic* */
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    /* `code` */
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    /* bullet lines */
+    .replace(/^[\s]*[-•*]\s+(.+)$/gm, '<span class="md-list-item">&bull; $1</span>')
+    /* numbered list */
+    .replace(/^[\s]*(\d+)\.\s+(.+)$/gm, '<span class="md-list-item">$1. $2</span>')
+    /* line breaks */
+    .replace(/\n/g, '<br>');
+}
+
+function scrollToBottom() {
+  setTimeout(function () { $msgs.scrollTop = $msgs.scrollHeight; }, 60);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Bubble factory                                                            */
+/* ══════════════════════════════════════════════════════════════════════════ */
+function appendBubble(role, htmlContent, isError) {
+  msgCount++;
+  var row = document.createElement('div');
+  row.className = 'msg-row ' + role;
+  row.id = 'msg-' + msgCount;
+
+  var avatarHtml = role === 'bot'
+    ? '<div class="msg-avatar bot" aria-hidden="true"><i class="bi bi-robot"></i></div>'
+    : '<div class="msg-avatar user" aria-hidden="true"><i class="bi bi-person"></i></div>';
+
+  var extraClass = isError ? ' error' : '';
+  var copyBtn    = role === 'bot'
+    ? '<button class="btn-copy" onclick="copyBubble(this)" title="Copy message"><i class="bi bi-copy"></i> Copy</button>'
+    : '';
+
+  row.innerHTML =
+    avatarHtml +
+    '<div>' +
+      '<div class="msg-bubble ' + role + extraClass + '">' +
+        copyBtn + htmlContent +
+      '</div>' +
+      '<div class="msg-time">' + nowTime() + '</div>' +
+    '</div>';
+
+  $msgs.appendChild(row);
+  scrollToBottom();
+  return row;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Typing indicator                                                          */
+/* ══════════════════════════════════════════════════════════════════════════ */
+function showTyping() {
+  var row = document.createElement('div');
+  row.className = 'msg-row bot';
+  row.id = 'typingRow';
+  row.innerHTML =
+    '<div class="msg-avatar bot"><i class="bi bi-robot"></i></div>' +
+    '<div class="msg-bubble bot" style="padding:.5rem .8rem;">' +
+      '<div class="typing-dots" aria-label="AI is thinking">' +
+        '<div class="typing-dot"></div>' +
+        '<div class="typing-dot"></div>' +
+        '<div class="typing-dot"></div>' +
+      '</div>' +
+    '</div>';
+  $msgs.appendChild(row);
+  scrollToBottom();
+}
+function hideTyping() {
+  var el = document.getElementById('typingRow');
+  if (el) el.remove();
+}
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Loading state                                                             */
+/* ══════════════════════════════════════════════════════════════════════════ */
+function setLoading(val) {
+  isLoading    = val;
+  $sendBtn.disabled = val;
+  $sendIco.className = val ? 'spinner-border spinner-border-sm text-white' : 'bi bi-send-fill';
+  /* Disable all chip buttons while loading */
+  document.querySelectorAll('.q-chip').forEach(function (b) { b.disabled = val; });
+}
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Core: send a message to /chatbot/ask                                     */
+/* ══════════════════════════════════════════════════════════════════════════ */
+async function sendMessage(userText) {
+  if (!userText || isLoading) return;
+
+  setLoading(true);
+  appendBubble('user', esc(userText), false);
+  history_.push({role: 'user', content: userText});
+  showTyping();
+
+  var jd = ($jd && $jd.value) ? $jd.value.trim() : '';
+
+  try {
+    var resp = await fetch('/chatbot/ask', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        message: userText,
+        jd:      jd,
+        history: history_.slice(-10),
+      }),
+    });
+
+    var data = await resp.json();
+    hideTyping();
+
+    if (!resp.ok || data.error) {
+      throw new Error(data.error || ('HTTP ' + resp.status));
+    }
+
+    appendBubble('bot', md(data.response), false);
+    history_.push({role: 'assistant', content: data.response});
+
+  } catch (err) {
+    hideTyping();
+    appendBubble('bot',
+      '<i class="bi bi-exclamation-triangle-fill me-1"></i><strong>Error:</strong> ' + esc(err.message) +
+      '<br><small>Please check your network connection and try again.</small>',
+      true
+    );
+  }
+
+  setLoading(false);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* UI: send from input box                                                   */
+/* ══════════════════════════════════════════════════════════════════════════ */
+function sendUserMessage() {
+  var txt = $input.value.trim();
+  if (!txt) return;
+  $input.value = '';
+  $input.style.height = 'auto';
+  sendMessage(txt);
+}
+
+function quickSend(msg) {
+  $input.value = '';
+  sendMessage(msg);
+}
+
+function handleInputKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendUserMessage();
+  }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 130) + 'px';
+}
+
+function updateCharCount() { /* no-op — reserved */ }
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Full Question Set via /chatbot/generate-questions                        */
+/* ══════════════════════════════════════════════════════════════════════════ */
+async function generateFullQuestionSet() {
+  var jd = ($jd && $jd.value) ? $jd.value.trim() : '';
+
+  if (!jd) {
+    /* Open context panel if JD not provided */
+    var ctxBody = document.getElementById('ctxBody');
+    if (!ctxBody.classList.contains('visible')) toggleCtx();
+    $jd.focus();
+    if (typeof showToast === 'function') {
+      showToast('Please paste a job description to get personalised questions.', 'warning');
+    } else {
+      appendBubble('bot', '💡 Please paste a <strong>job description</strong> in the context box above, then click <strong>Full Question Set</strong> again for personalised questions.', false);
+    }
+    return;
+  }
+
+  setLoading(true);
+  appendBubble('user', '📋 Generate a full personalised interview question set from the job description.', false);
+  showTyping();
+
+  try {
+    var resp = await fetch('/chatbot/generate-questions', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({jd: jd}),
+    });
+    var data = await resp.json();
+    hideTyping();
+
+    if (!resp.ok || data.error) throw new Error(data.error || 'Generation failed');
+
+    /* Render the structured question set as a formatted bot message */
+    var q    = data.questions || {};
+    var html = '<strong>📋 Personalised Interview Question Set</strong><br><br>';
+
+    if (q.technical && q.technical.length) {
+      html += '<strong style="color:var(--c-primary);">🔧 Technical Questions</strong><br>';
+      q.technical.forEach(function (item, i) {
+        var diff  = item.difficulty || '';
+        var diffColor = diff === 'hard' ? 'var(--c-danger)' : diff === 'medium' ? 'var(--c-warning)' : 'var(--c-success)';
+        html += '<br><strong>' + (i+1) + '.</strong> ' + esc(item.question || item);
+        if (diff) html += ' <span style="font-size:.68rem;font-weight:700;color:' + diffColor + ';border:1px solid;border-radius:99px;padding:.05rem .4rem;">' + diff.toUpperCase() + '</span>';
+        if (item.hint) html += '<br><small style="color:var(--txt-muted);">💡 ' + esc(item.hint) + '</small>';
+      });
+      html += '<br>';
+    }
+
+    if (q.behavioral && q.behavioral.length) {
+      html += '<br><strong style="color:var(--c-primary);">🤝 HR / Behavioral Questions</strong><br>';
+      q.behavioral.forEach(function (item, i) {
+        html += '<br><strong>' + (i+1) + '.</strong> ' + esc(item.question || item);
+        if (item.hint) html += '<br><small style="color:var(--txt-muted);">💡 ' + esc(item.hint) + '</small>';
+      });
+      html += '<br>';
+    }
+
+    if (q.situational && q.situational.length) {
+      html += '<br><strong style="color:var(--c-primary);">🧠 Situational Questions</strong><br>';
+      q.situational.forEach(function (item, i) {
+        html += '<br><strong>' + (i+1) + '.</strong> ' + esc(item.question || item);
+        if (item.hint) html += '<br><small style="color:var(--txt-muted);">💡 ' + esc(item.hint) + '</small>';
+      });
+    }
+
+    html += '<br><br><small style="color:var(--txt-muted);">Ask me to <em>provide model answers</em>, <em>elaborate on any question</em>, or <em>simulate a mock interview</em> for any of these!</small>';
+
+    appendBubble('bot', html, false);
+    var flatQs = (q.technical || []).concat(q.behavioral || []).concat(q.situational || []);
+    history_.push({role: 'assistant', content: 'Generated a full question set with ' + flatQs.length + ' personalised questions.'});
+
+  } catch (err) {
+    hideTyping();
+    appendBubble('bot',
+      '<i class="bi bi-exclamation-triangle-fill me-1"></i><strong>Could not generate questions:</strong> ' + esc(err.message),
+      true
+    );
+  }
+
+  setLoading(false);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Copy message bubble text                                                  */
+/* ══════════════════════════════════════════════════════════════════════════ */
+function copyBubble(btn) {
+  var bubble = btn.closest('.msg-bubble');
+  /* Extract plain text — strip HTML tags */
+  var text   = (bubble.innerText || bubble.textContent || '').replace(/^\s*Copy\s*/,'').trim();
+  navigator.clipboard.writeText(text).then(function () {
+    btn.innerHTML = '<i class="bi bi-check-lg"></i> Copied!';
+    setTimeout(function () { btn.innerHTML = '<i class="bi bi-copy"></i> Copy'; }, 2000);
+  }).catch(function () {
+    /* Fallback for browsers that block clipboard without HTTPS */
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    btn.innerHTML = '<i class="bi bi-check-lg"></i> Copied!';
+    setTimeout(function () { btn.innerHTML = '<i class="bi bi-copy"></i> Copy'; }, 2000);
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Context panel toggle                                                      */
+/* ══════════════════════════════════════════════════════════════════════════ */
+function toggleCtx() {
+  var toggle  = document.getElementById('ctxToggle');
+  var body    = document.getElementById('ctxBody');
+  var isOpen  = body.classList.contains('visible');
+
+  body.classList.toggle('visible', !isOpen);
+  toggle.classList.toggle('open', !isOpen);
+
+  if (!isOpen) { setTimeout(function () { $jd.focus(); }, 100); }
+}
+
+function onJdChange() {
+  var badge  = document.getElementById('ctxBadge');
+  var hasJd  = $jd && $jd.value.trim().length > 0;
+  badge.style.display = hasJd ? 'inline' : 'none';
+}
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Clear chat                                                                */
+/* ══════════════════════════════════════════════════════════════════════════ */
+function clearChat() {
+  $msgs.innerHTML = '';
+  history_  = [];
+  msgCount  = 0;
+  appendBubble('bot',
+    '🗑️ Chat cleared! How can I help you prepare for your interview?',
+    false
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Export chat as text file                                                  */
+/* ══════════════════════════════════════════════════════════════════════════ */
+function exportChat() {
+  var lines = ['ResumeIQ — AI Interview Coach Session\n' + new Date().toLocaleString() + '\n' + '='.repeat(50)];
+  history_.forEach(function (turn) {
+    lines.push('\n[' + turn.role.toUpperCase() + ']\n' + turn.content);
+  });
+  var blob = new Blob([lines.join('\n')], {type: 'text/plain'});
+  var url  = URL.createObjectURL(blob);
+  var a    = document.createElement('a');
+  a.href = url;
+  a.download = 'ResumeIQ_Chat_' + Date.now() + '.txt';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Init                                                                      */
+/* ══════════════════════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', function () {
+  scrollToBottom();
+  $input.focus();
+});
+</script>
+{% endblock %}

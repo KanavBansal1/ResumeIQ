@@ -1,0 +1,923 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{# ────────────────────────────────────────────────────────────────────────── #}
+{# Styles                                                                     #}
+{# ────────────────────────────────────────────────────────────────────────── #}
+{% block head %}
+<style>
+  /* ── Stat cards ────────────────────────────────────────────────── */
+  .stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem 1.4rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow var(--tx), transform var(--tx);
+  }
+  .stat-card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
+  .stat-icon {
+    width: 46px; height: 46px;
+    border-radius: var(--radius);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.2rem; flex-shrink: 0;
+  }
+  .stat-label { font-size: .75rem; font-weight: 600; color: var(--txt-muted);
+                text-transform: uppercase; letter-spacing: .05em; }
+  .stat-value { font-size: 1.65rem; font-weight: 800; color: var(--txt);
+                letter-spacing: -.03em; line-height: 1.1; }
+  .stat-sub   { font-size: .72rem; color: var(--txt-muted); margin-top: 1px; }
+
+  /* ── Panel card ────────────────────────────────────────────────── */
+  .panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: .9rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    gap: .5rem;
+  }
+  .panel-title {
+    font-size: .85rem; font-weight: 700; color: var(--txt);
+    display: flex; align-items: center; gap: .45rem;
+  }
+  .panel-body { padding: 1.25rem; }
+
+  /* ── Gauge wrapper ─────────────────────────────────────────────── */
+  .gauge-wrap {
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .gauge-center {
+    position: absolute;
+    text-align: center;
+    pointer-events: none;
+    line-height: 1;
+  }
+  .gauge-score { font-size: 2.2rem; font-weight: 800; letter-spacing: -.04em; }
+  .gauge-label { font-size: .7rem; color: var(--txt-muted); margin-top: 2px; }
+  .grade-badge {
+    display: inline-block;
+    font-size: .75rem; font-weight: 700;
+    padding: .15rem .55rem;
+    border-radius: 99px;
+    margin-top: .35rem;
+  }
+
+  /* ── Progress bars ─────────────────────────────────────────────── */
+  .score-bar-row {
+    display: flex; align-items: center; gap: .6rem;
+    margin-bottom: .55rem; font-size: .8rem;
+  }
+  .score-bar-label { width: 120px; flex-shrink: 0; color: var(--txt-muted); font-weight: 500; }
+  .score-bar-track {
+    flex: 1; height: 7px; background: var(--bg-hover);
+    border-radius: 99px; overflow: hidden;
+  }
+  .score-bar-fill  { height: 100%; border-radius: 99px; transition: width 1s ease; }
+  .score-bar-val   { width: 32px; text-align: right; font-weight: 700; color: var(--txt); flex-shrink: 0; }
+
+  /* ── Section score radar labels ────────────────────────────────── */
+  .section-pill {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: .4rem .7rem; border-radius: var(--radius-sm);
+    margin-bottom: .4rem; font-size: .8rem;
+    background: var(--bg);
+  }
+  .section-pill-name  { font-weight: 600; color: var(--txt); }
+  .section-pill-score { font-weight: 700; }
+
+  /* ── Heatmap ────────────────────────────────────────────────────── */
+  .heatmap-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: .5rem;
+  }
+  .heatmap-cell {
+    border-radius: var(--radius);
+    padding: .75rem .5rem;
+    text-align: center;
+    transition: transform var(--tx), box-shadow var(--tx);
+    cursor: default;
+  }
+  .heatmap-cell:hover { transform: scale(1.04); box-shadow: var(--shadow-md); }
+  .heatmap-cell-label { font-size: .7rem; font-weight: 600; text-transform: uppercase;
+                        letter-spacing: .04em; opacity: .85; margin-bottom: .2rem; }
+  .heatmap-cell-value { font-size: 1.2rem; font-weight: 800; }
+
+  /* ── Skill tags ─────────────────────────────────────────────────── */
+  .skill-tags { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .skill-tag {
+    font-size: .72rem; font-weight: 600;
+    padding: .2rem .6rem;
+    border-radius: 99px;
+    border: 1px solid;
+    display: inline-flex; align-items: center; gap: .25rem;
+    transition: transform var(--tx);
+  }
+  .skill-tag:hover { transform: scale(1.05); }
+  .tag-ok   { color: var(--c-success); border-color: var(--c-success); background: var(--c-success-lt); }
+  .tag-miss { color: var(--c-danger);  border-color: var(--c-danger);  background: var(--c-danger-lt); }
+  .tag-warn { color: var(--c-warning); border-color: var(--c-warning); background: var(--c-warning-lt); }
+
+  /* ── Keyword table ──────────────────────────────────────────────── */
+  .kw-density-bar {
+    height: 5px; border-radius: 99px;
+    background: var(--c-primary);
+    transition: width .8s ease;
+  }
+
+  /* ── Recruiter card ─────────────────────────────────────────────── */
+  .recruiter-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: .9rem 1rem;
+    margin-bottom: .6rem;
+    font-size: .82rem;
+    line-height: 1.5;
+  }
+  .recruiter-card.strength { border-left: 3px solid var(--c-success); }
+  .recruiter-card.concern  { border-left: 3px solid var(--c-danger);  }
+
+  /* ── History table ──────────────────────────────────────────────── */
+  .history-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+  .history-table th {
+    font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+    color: var(--txt-muted); padding: .5rem .9rem;
+    border-bottom: 1px solid var(--border); text-align: left;
+  }
+  .history-table td { padding: .65rem .9rem; border-bottom: 1px solid var(--border); color: var(--txt); }
+  .history-table tr:last-child td { border-bottom: none; }
+  .history-table tr:hover td { background: var(--bg-hover); }
+  .mini-bar { width: 60px; height: 5px; border-radius: 99px; background: var(--bg-hover); overflow: hidden; display: inline-block; vertical-align: middle; }
+  .mini-bar-fill { height: 100%; border-radius: 99px; }
+
+  /* ── Donut chart size ───────────────────────────────────────────── */
+  .chart-sm  { max-width: 200px; max-height: 200px; margin: 0 auto; }
+  .chart-md  { max-width: 100%;  max-height: 260px; }
+  .chart-rad { max-width: 100%;  max-height: 240px; }
+
+  /* ── Empty state ────────────────────────────────────────────────── */
+  .empty-state {
+    text-align: center; padding: 3.5rem 2rem;
+    color: var(--txt-muted);
+  }
+  .empty-icon { font-size: 3rem; margin-bottom: 1rem; opacity: .4; display: block; }
+  .empty-title { font-size: 1.1rem; font-weight: 700; color: var(--txt); margin-bottom: .4rem; }
+  .empty-sub   { font-size: .85rem; max-width: 320px; margin: 0 auto .5rem; }
+
+  /* ── Recommendation item ────────────────────────────────────────── */
+  .rec-item {
+    display: flex; gap: .65rem; align-items: flex-start;
+    padding: .6rem 0; border-bottom: 1px solid var(--border); font-size: .82rem;
+  }
+  .rec-item:last-child { border-bottom: none; }
+  .rec-priority { font-size: .65rem; font-weight: 700; padding: .15rem .45rem;
+                  border-radius: 99px; flex-shrink: 0; margin-top: 2px; text-transform: uppercase; }
+</style>
+{% endblock %}
+
+{# ────────────────────────────────────────────────────────────────────────── #}
+{# Page header                                                                #}
+{# ────────────────────────────────────────────────────────────────────────── #}
+{% block page_header %}
+<div class="content-body pb-0">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Dashboard</h1>
+      <p class="page-subtitle">Overview of your resume analyses</p>
+    </div>
+    <a href="/" class="btn btn-primary btn-sm px-3" style="height:36px;display:flex;align-items:center;gap:.4rem;">
+      <i class="bi bi-plus-circle"></i> New Analysis
+    </a>
+  </div>
+</div>
+{% endblock %}
+
+{# ────────────────────────────────────────────────────────────────────────── #}
+{# Content                                                                    #}
+{# ────────────────────────────────────────────────────────────────────────── #}
+{% block content %}
+
+{# Expose data to JavaScript ───────────────────────────────────────────────── #}
+{% set latest = analyses[0] if analyses else none %}
+<script>
+const RIQ = {
+  stats:    {{ stats     | tojson | safe }},
+  analyses: {{ analyses  | tojson | safe }},
+  latest:   {{ latest    | tojson | safe }},
+};
+/* Helpers */
+function scoreColor(s){
+  if(s>=90) return '#16a34a';
+  if(s>=75) return '#22c55e';
+  if(s>=60) return '#eab308';
+  if(s>=40) return '#f97316';
+  return '#ef4444';
+}
+function scoreBg(s){
+  if(s>=90) return 'rgba(22,163,74,.15)';
+  if(s>=75) return 'rgba(34,197,94,.12)';
+  if(s>=60) return 'rgba(234,179,8,.12)';
+  if(s>=40) return 'rgba(249,115,22,.12)';
+  return 'rgba(239,68,68,.12)';
+}
+function scoreLevel(s){
+  if(s>=90) return 'Excellent';
+  if(s>=75) return 'Good';
+  if(s>=60) return 'Average';
+  if(s>=40) return 'Below avg';
+  return 'Poor';
+}
+function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+</script>
+
+<div class="content-body">
+
+  {# ── Row 1: Stats cards ───────────────────────────────────────────────── #}
+  <div class="row g-3 mb-4">
+
+    <div class="col-6 col-xl-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:var(--c-primary-lt);color:var(--c-primary);">
+          <i class="bi bi-bar-chart-line"></i>
+        </div>
+        <div>
+          <div class="stat-label">Total Analyses</div>
+          <div class="stat-value">{{ stats.total_analyses }}</div>
+          <div class="stat-sub">{{ stats.total_analyses }} resumes scored</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:var(--c-success-lt);color:var(--c-success);">
+          <i class="bi bi-speedometer2"></i>
+        </div>
+        <div>
+          <div class="stat-label">Average ATS Score</div>
+          <div class="stat-value">{{ stats.avg_score }}</div>
+          <div class="stat-sub">out of 100</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:var(--c-warning-lt);color:var(--c-warning);">
+          <i class="bi bi-file-earmark-text"></i>
+        </div>
+        <div>
+          <div class="stat-label">Resumes Uploaded</div>
+          <div class="stat-value">{{ stats.total_resumes }}</div>
+          <div class="stat-sub">PDF documents</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:var(--c-info-lt);color:var(--c-info);">
+          <i class="bi bi-award"></i>
+        </div>
+        <div>
+          <div class="stat-label">Top Grade</div>
+          <div class="stat-value">{{ stats.top_grade }}</div>
+          <div class="stat-sub">most common grade</div>
+        </div>
+      </div>
+    </div>
+
+  </div>{# /stats row #}
+
+  {% if not analyses %}
+  {# ── Empty state ──────────────────────────────────────────────────────── #}
+  <div class="panel">
+    <div class="empty-state">
+      <i class="bi bi-inbox empty-icon"></i>
+      <div class="empty-title">No analyses yet</div>
+      <p class="empty-sub">
+        Upload your first resume and paste a job description to get an instant ATS score,
+        skill gap analysis, and interview prep.
+      </p>
+      <a href="/" class="btn btn-primary px-4 mt-2">
+        <i class="bi bi-file-earmark-arrow-up me-2"></i>Analyze My First Resume
+      </a>
+    </div>
+  </div>
+  {% else %}
+
+  {# ── Row 2: Gauge + Breakdown (latest analysis) ───────────────────────── #}
+  <div class="row g-3 mb-4">
+
+    {# ATS Gauge #}
+    <div class="col-md-4">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <span class="panel-title"><i class="bi bi-speedometer2 text-primary"></i> ATS Score</span>
+          <span style="font-size:.72rem;color:var(--txt-muted);">Latest analysis</span>
+        </div>
+        <div class="panel-body d-flex flex-column align-items-center">
+          <div class="gauge-wrap" style="width:180px;height:180px;">
+            <canvas id="atsGaugeChart" width="180" height="180"></canvas>
+            <div class="gauge-center">
+              <div class="gauge-score" id="gaugeScoreText">–</div>
+              <div class="gauge-label">/ 100</div>
+              <div id="gaugeBadge" class="grade-badge mt-1">–</div>
+            </div>
+          </div>
+          <div class="mt-3 text-center">
+            <div id="gaugeLevel" style="font-size:.82rem;font-weight:600;"></div>
+            <div style="font-size:.75rem;color:var(--txt-muted);margin-top:2px;" id="gaugeResumeName"></div>
+          </div>
+          {% if latest %}
+          <a href="/analysis/{{ latest.id }}" class="btn btn-sm btn-outline-primary mt-3 w-100">
+            View Full Report
+          </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    {# Score breakdown bars #}
+    <div class="col-md-8">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <span class="panel-title"><i class="bi bi-bar-chart-steps text-primary"></i> Score Breakdown</span>
+          <span style="font-size:.72rem;color:var(--txt-muted);">5 factors weighted</span>
+        </div>
+        <div class="panel-body">
+          <div id="breakdownBars">
+            <div class="empty-state py-3">
+              <i class="bi bi-hourglass-split empty-icon" style="font-size:1.5rem;"></i>
+              <p class="empty-sub mb-0">Loading…</p>
+            </div>
+          </div>
+
+          <hr style="border-color:var(--border);margin:1rem 0;">
+
+          <div class="row g-2" id="metricPills">
+            <!-- filled by JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>{# /gauge row #}
+
+  {# ── Row 3: Radar + Skill Gap ─────────────────────────────────────────── #}
+  <div class="row g-3 mb-4">
+
+    {# Section scores radar #}
+    <div class="col-md-5">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <span class="panel-title"><i class="bi bi-pentagon text-primary"></i> Section Scores</span>
+        </div>
+        <div class="panel-body">
+          <div id="sectionPills"><!-- JS --></div>
+          <canvas id="sectionRadarChart" class="chart-rad mt-3"></canvas>
+        </div>
+      </div>
+    </div>
+
+    {# Skill gap #}
+    <div class="col-md-7">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <span class="panel-title"><i class="bi bi-diagram-3 text-primary"></i> Skill Gap Analysis</span>
+          <div class="d-flex gap-2" style="font-size:.72rem;">
+            <span><span class="tag-ok skill-tag" style="padding:.1rem .4rem;">✓</span> Present</span>
+            <span><span class="tag-miss skill-tag" style="padding:.1rem .4rem;">✗</span> Missing</span>
+          </div>
+        </div>
+        <div class="panel-body">
+          <canvas id="skillDonutChart" class="chart-sm mb-3"></canvas>
+          <div class="skill-tags" id="skillTagCloud"><!-- JS --></div>
+        </div>
+      </div>
+    </div>
+
+  </div>{# /radar + skill gap #}
+
+  {# ── Row 4: Keywords + Heatmap ────────────────────────────────────────── #}
+  <div class="row g-3 mb-4">
+
+    {# Keyword analysis #}
+    <div class="col-md-6">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <span class="panel-title"><i class="bi bi-tags text-primary"></i> Keyword Analysis</span>
+          <span id="kwScore" style="font-size:.75rem;font-weight:700;"></span>
+        </div>
+        <div class="panel-body">
+          {# Top keywords by density #}
+          <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--txt-muted);margin-bottom:.6rem;">
+            Top keyword frequency in your resume
+          </div>
+          <div id="kwDensityTable"><!-- JS --></div>
+          <hr style="border-color:var(--border);margin:.9rem 0;">
+          <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--txt-muted);margin-bottom:.6rem;">
+            Missing JD keywords
+          </div>
+          <div class="skill-tags" id="missingKwTags"><!-- JS --></div>
+        </div>
+      </div>
+    </div>
+
+    {# Strength heatmap #}
+    <div class="col-md-6">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <span class="panel-title"><i class="bi bi-grid-3x3-gap text-primary"></i> Strength Heatmap</span>
+          <div style="font-size:.7rem;color:var(--txt-muted);">
+            <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#ef4444;margin-right:3px;"></span>Poor
+            <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#22c55e;margin-left:8px;margin-right:3px;"></span>Strong
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="heatmap-grid" id="heatmapGrid"><!-- JS --></div>
+        </div>
+      </div>
+    </div>
+
+  </div>{# /keywords + heatmap #}
+
+  {# ── Row 5: Recruiter Feedback + Recommendations ──────────────────────── #}
+  <div class="row g-3 mb-4">
+
+    {# Recruiter feedback #}
+    <div class="col-md-5">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <span class="panel-title"><i class="bi bi-person-workspace text-primary"></i> Recruiter Feedback</span>
+        </div>
+        <div class="panel-body">
+          <div id="recruiterImpression" class="mb-3" style="font-size:.82rem;color:var(--txt-muted);font-style:italic;line-height:1.55;border-left:2px solid var(--c-primary);padding-left:.8rem;"></div>
+          <div id="strengthsList"></div>
+          <div id="concernsList"></div>
+          <div id="recruiterRec" class="mt-2" style="font-size:.82rem;font-weight:700;"></div>
+        </div>
+      </div>
+    </div>
+
+    {# Top recommendations #}
+    <div class="col-md-7">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <span class="panel-title"><i class="bi bi-lightbulb text-primary"></i> Top Recommendations</span>
+        </div>
+        <div class="panel-body" id="recsList" style="max-height:320px;overflow-y:auto;">
+          <!-- JS -->
+        </div>
+      </div>
+    </div>
+
+  </div>{# /feedback + recs #}
+
+  {# ── Row 6: Score history line chart ──────────────────────────────────── #}
+  {% if analyses | length > 1 %}
+  <div class="panel mb-4">
+    <div class="panel-header">
+      <span class="panel-title"><i class="bi bi-graph-up text-primary"></i> Score History</span>
+      <span style="font-size:.72rem;color:var(--txt-muted);">Last {{ analyses | length }} analyses</span>
+    </div>
+    <div class="panel-body">
+      <canvas id="historyLineChart" style="max-height:180px;"></canvas>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ── Row 7: Recent analyses table ─────────────────────────────────────── #}
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title"><i class="bi bi-clock-history text-primary"></i> Recent Analyses</span>
+      <span style="font-size:.72rem;color:var(--txt-muted);">{{ analyses | length }} results</span>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="history-table">
+        <thead>
+          <tr>
+            <th>Resume</th>
+            <th>Job Title</th>
+            <th>ATS Score</th>
+            <th>Grade</th>
+            <th>Industry</th>
+            <th>Date</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in analyses %}
+          <tr>
+            <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
+                title="{{ a.resume_filename or a.id or '' }}">
+              <i class="bi bi-file-earmark-pdf text-danger me-1"></i>
+              {{ (a.resume_filename or a.id or 'Unknown')[:24] }}
+            </td>
+            <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt-muted);">
+              {{ a.jd_title or '—' }}
+            </td>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <span style="font-weight:700;color:{{ '#16a34a' if a.ats_score>=75 else '#d97706' if a.ats_score>=60 else '#dc2626' }};">
+                  {{ a.ats_score | float | round(1) }}
+                </span>
+                <span class="mini-bar">
+                  <span class="mini-bar-fill"
+                        style="width:{{ a.ats_score }}%;background:{{ '#16a34a' if a.ats_score>=75 else '#d97706' if a.ats_score>=60 else '#dc2626' }};"></span>
+                </span>
+              </div>
+            </td>
+            <td>
+              <span style="font-size:.72rem;font-weight:700;padding:.15rem .5rem;border-radius:99px;
+                           background:{{ 'var(--c-success-lt)' if a.ats_score>=75 else 'var(--c-warning-lt)' if a.ats_score>=60 else 'var(--c-danger-lt)' }};
+                           color:{{ 'var(--c-success)' if a.ats_score>=75 else 'var(--c-warning)' if a.ats_score>=60 else 'var(--c-danger)' }};">
+                {{ a.ats_grade or '—' }}
+              </span>
+            </td>
+            <td style="color:var(--txt-muted);">{{ a.industry or '—' }}</td>
+            <td style="color:var(--txt-muted);white-space:nowrap;">{{ a.created_at[:10] if a.created_at else '—' }}</td>
+            <td>
+              <a href="/analysis/{{ a.id }}" class="btn btn-sm"
+                 style="font-size:.72rem;padding:.2rem .65rem;border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--txt);">
+                View
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% endif %}{# /if analyses #}
+
+</div>{# /content-body #}
+{% endblock %}
+
+{# ────────────────────────────────────────────────────────────────────────── #}
+{# Scripts                                                                    #}
+{# ────────────────────────────────────────────────────────────────────────── #}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+  var L = RIQ.latest;
+  if (!L) return; /* no data — stats cards already rendered */
+
+  /* ── Helpers ─────────────────────────────────────────────────────── */
+  var isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
+  var gridColor   = () => isDark() ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.06)';
+  var labelColor  = () => isDark() ? '#94a3b8' : '#64748b';
+
+  /* ── 1. ATS Gauge (doughnut) ─────────────────────────────────────── */
+  var score   = parseFloat(L.ats_score || 0);
+  var grade   = L.ats_grade || '?';
+  var sColor  = scoreColor(score);
+
+  var gCtx = document.getElementById('atsGaugeChart');
+  if (gCtx) {
+    new Chart(gCtx, {
+      type: 'doughnut',
+      data: {
+        datasets: [{
+          data: [score, 100 - score],
+          backgroundColor: [sColor, isDark() ? '#334155' : '#e2e8f0'],
+          borderWidth: 0,
+          hoverOffset: 0,
+        }]
+      },
+      options: {
+        cutout: '72%',
+        responsive: true,
+        animation: { duration: 1200, easing: 'easeOutQuart' },
+        plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      }
+    });
+  }
+
+  /* Centre text */
+  var scoreEl = document.getElementById('gaugeScoreText');
+  var badgeEl = document.getElementById('gaugeBadge');
+  var levelEl = document.getElementById('gaugeLevel');
+  var nameEl  = document.getElementById('gaugeResumeName');
+  if (scoreEl) {
+    scoreEl.textContent = Math.round(score);
+    scoreEl.style.color = sColor;
+  }
+  if (badgeEl) {
+    badgeEl.textContent = grade;
+    badgeEl.style.background = scoreBg(score);
+    badgeEl.style.color = sColor;
+  }
+  if (levelEl) {
+    levelEl.textContent = scoreLevel(score);
+    levelEl.style.color = sColor;
+  }
+  if (nameEl && (L.resume_filename || L.id)) {
+    nameEl.textContent = (L.resume_filename || ('ID: ' + (L.id || '').slice(0, 8) + '…'));
+  }
+
+  /* ── 2. Score breakdown bars ─────────────────────────────────────── */
+  var bd = L.ats_breakdown || {};
+  var factors = [
+    ['Semantic Match',    bd.semantic_score            || 0, 0.30],
+    ['Keyword Coverage',  bd.keyword_match_score       || 0, 0.25],
+    ['Section Complete.', bd.section_completeness_score|| 0, 0.20],
+    ['Skill Match',       bd.skill_match_score         || 0, 0.15],
+    ['Formatting',        bd.formatting_score          || 0, 0.10],
+  ];
+
+  var barsEl = document.getElementById('breakdownBars');
+  if (barsEl) {
+    barsEl.innerHTML = factors.map(function (f) {
+      var c = scoreColor(f[1]);
+      return '<div class="score-bar-row">' +
+        '<div class="score-bar-label">' + f[0] + '</div>' +
+        '<div class="score-bar-track"><div class="score-bar-fill" style="width:' + f[1] + '%;background:' + c + ';"></div></div>' +
+        '<div class="score-bar-val" style="color:' + c + ';">' + Math.round(f[1]) + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  /* Metric pills: confidence, hire prob */
+  var pillsEl = document.getElementById('metricPills');
+  if (pillsEl) {
+    var pills = [
+      { label: 'Confidence',        val: (L.confidence_score  || 0) + '%', icon: 'bi-shield-check',   col: 'var(--c-primary)' },
+      { label: 'Hire Probability',  val: String(L.hiring_probability || 'Low'), icon: 'bi-person-check', col: 'var(--c-success)' },
+      { label: 'Stuffing Detected', val: L.keyword_stuffing_detected ? 'Yes' : 'No', icon: 'bi-exclamation-triangle', col: L.keyword_stuffing_detected ? 'var(--c-danger)' : 'var(--c-success)' },
+      { label: 'Industry',          val: (L.industry || 'N/A').split(' ')[0], icon: 'bi-buildings', col: 'var(--c-info)' },
+    ];
+    pillsEl.innerHTML = pills.map(function (p) {
+      return '<div class="col-6"><div style="background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:.5rem .7rem;">' +
+        '<div style="font-size:.7rem;color:var(--txt-muted);margin-bottom:2px;"><i class="bi ' + p.icon + '" style="color:' + p.col + ';margin-right:3px;"></i>' + p.label + '</div>' +
+        '<div style="font-size:.92rem;font-weight:700;color:' + p.col + ';">' + p.val + '</div></div></div>';
+    }).join('');
+  }
+
+  /* ── 3. Section scores radar ─────────────────────────────────────── */
+  var ss = L.section_scores || {};
+  var secKeys  = ['skills', 'education', 'experience', 'projects', 'certifications'];
+  var secLabels= ['Skills', 'Education', 'Experience', 'Projects', 'Certs'];
+  var secVals  = secKeys.map(function (k) { return parseFloat(ss[k] || 0); });
+
+  /* Pills */
+  var pillsSecEl = document.getElementById('sectionPills');
+  if (pillsSecEl) {
+    pillsSecEl.innerHTML = secKeys.map(function (k, i) {
+      var v = secVals[i];
+      var c = scoreColor(v);
+      return '<div class="section-pill">' +
+        '<span class="section-pill-name">' + secLabels[i] + '</span>' +
+        '<span class="section-pill-score" style="color:' + c + ';">' + Math.round(v) + '</span>' +
+        '</div>';
+    }).join('');
+  }
+
+  /* Radar chart */
+  var rCtx = document.getElementById('sectionRadarChart');
+  if (rCtx) {
+    new Chart(rCtx, {
+      type: 'radar',
+      data: {
+        labels: secLabels,
+        datasets: [{
+          data: secVals,
+          backgroundColor: 'rgba(37,99,235,.12)',
+          borderColor: '#2563eb',
+          pointBackgroundColor: secVals.map(scoreColor),
+          pointRadius: 4,
+          borderWidth: 2,
+        }]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          r: {
+            min: 0, max: 100, ticks: { stepSize: 25, font: { size: 10 }, color: labelColor },
+            grid: { color: gridColor },
+            pointLabels: { color: labelColor, font: { size: 11, weight: '600' } },
+          }
+        },
+        plugins: { legend: { display: false } },
+        animation: { duration: 900, easing: 'easeOutQuart' },
+      }
+    });
+  }
+
+  /* ── 4. Skill donut + tag cloud ──────────────────────────────────── */
+  var present = L.present_skills || [];
+  var missing = L.missing_skills  || [];
+  var total   = present.length + missing.length || 1;
+
+  var sdCtx = document.getElementById('skillDonutChart');
+  if (sdCtx) {
+    new Chart(sdCtx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Present', 'Missing'],
+        datasets: [{
+          data: [present.length, missing.length],
+          backgroundColor: ['#16a34a', '#ef4444'],
+          borderWidth: 0,
+        }]
+      },
+      options: {
+        cutout: '65%',
+        responsive: true,
+        animation: { duration: 1000 },
+        plugins: {
+          legend: { position: 'bottom', labels: { font: { size: 11 }, color: labelColor, boxWidth: 12, padding: 10 } },
+          tooltip: { callbacks: {
+            label: function (ctx) {
+              return ' ' + ctx.label + ': ' + ctx.raw + ' skills (' + Math.round(ctx.raw / total * 100) + '%)';
+            }
+          }}
+        },
+      }
+    });
+  }
+
+  /* Tag cloud */
+  var tcEl = document.getElementById('skillTagCloud');
+  if (tcEl) {
+    var tags = present.slice(0, 12).map(function (s) {
+      return '<span class="skill-tag tag-ok"><i class="bi bi-check-circle-fill" style="font-size:.6rem;"></i>' + s + '</span>';
+    }).concat(missing.slice(0, 10).map(function (s) {
+      return '<span class="skill-tag tag-miss"><i class="bi bi-x-circle-fill" style="font-size:.6rem;"></i>' + s + '</span>';
+    }));
+    tcEl.innerHTML = tags.join('');
+  }
+
+  /* ── 5. Keyword analysis ─────────────────────────────────────────── */
+  var density  = L.keyword_density  || {};
+  var missingKw= L.missing_keywords || [];
+  var kwScore  = L.keyword_match_percentage    || 0;
+
+  var kwScoreEl = document.getElementById('kwScore');
+  if (kwScoreEl) {
+    kwScoreEl.textContent = 'Coverage: ' + Math.round(kwScore) + '%';
+    kwScoreEl.style.color = scoreColor(kwScore);
+  }
+
+  /* Density table (top 8) */
+  var sortedKw = Object.entries(density).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 8);
+  var maxFreq  = sortedKw.length ? sortedKw[0][1] : 1;
+  var kwTableEl = document.getElementById('kwDensityTable');
+  if (kwTableEl) {
+    if (sortedKw.length === 0) {
+      kwTableEl.innerHTML = '<div style="font-size:.8rem;color:var(--txt-muted);">No keyword data available.</div>';
+    } else {
+      kwTableEl.innerHTML = sortedKw.map(function (pair) {
+        var pct = Math.round(pair[1] / maxFreq * 100);
+        return '<div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.45rem;font-size:.78rem;">' +
+          '<span style="width:80px;flex-shrink:0;font-weight:600;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + pair[0] + '">' + pair[0] + '</span>' +
+          '<div style="flex:1;height:5px;border-radius:99px;background:var(--bg-hover);overflow:hidden;">' +
+            '<div style="width:' + pct + '%;height:100%;border-radius:99px;background:var(--c-primary);transition:width .8s ease;"></div>' +
+          '</div>' +
+          '<span style="width:20px;text-align:right;color:var(--txt-muted);">' + pair[1] + '</span>' +
+        '</div>';
+      }).join('');
+    }
+  }
+
+  /* Missing keyword tags */
+  var missingKwEl = document.getElementById('missingKwTags');
+  if (missingKwEl) {
+    if (missingKw.length === 0) {
+      missingKwEl.innerHTML = '<span style="font-size:.78rem;color:var(--c-success);"><i class="bi bi-check-circle me-1"></i>All JD keywords present!</span>';
+    } else {
+      missingKwEl.innerHTML = missingKw.slice(0, 12).map(function (kw) {
+        return '<span class="skill-tag tag-miss">' + kw + '</span>';
+      }).join('');
+    }
+  }
+
+  /* ── 6. Strength heatmap ─────────────────────────────────────────── */
+  var heatmap = L.strength_heatmap || {};
+  var heatEl  = document.getElementById('heatmapGrid');
+  if (heatEl) {
+    var hmEntries = Object.entries(heatmap);
+    if (hmEntries.length === 0) {
+      heatEl.innerHTML = '<p style="font-size:.8rem;color:var(--txt-muted);">No heatmap data.</p>';
+    } else {
+      heatEl.innerHTML = hmEntries.map(function (entry) {
+        var key = entry[0];
+        var val = entry[1];
+        var v = typeof val === 'object' ? parseFloat(val.score || 0) : parseFloat(val || 0);
+        var c = scoreColor(v);
+        var bg = scoreBg(v);
+        return '<div class="heatmap-cell" style="background:' + bg + ';border:1px solid ' + c + '22;">' +
+          '<div class="heatmap-cell-label" style="color:' + c + ';">' + key.replace(/_/g,' ').replace(/\b\w/g,function(l){return l.toUpperCase();}) + '</div>' +
+          '<div class="heatmap-cell-value" style="color:' + c + ';">' + Math.round(v) + '</div>' +
+        '</div>';
+      }).join('');
+    }
+  }
+
+  /* ── 7. Recruiter feedback (Groq format: string + strengths/weaknesses arrays) */
+  var fbRaw      = L.recruiter_feedback || '';
+  var fbStr      = typeof fbRaw === 'string' ? fbRaw : (fbRaw.overall_impression || '');
+  var strengths  = L.strengths  || (typeof fbRaw === 'object' ? fbRaw.strengths  : []) || [];
+  var weaknesses = L.weaknesses || (typeof fbRaw === 'object' ? fbRaw.concerns   : []) || [];
+
+  var impEl = document.getElementById('recruiterImpression');
+  if (impEl && fbStr) { impEl.textContent = '"' + fbStr + '"'; }
+
+  var strengthsEl = document.getElementById('strengthsList');
+  if (strengthsEl && strengths.length) {
+    strengthsEl.innerHTML =
+      '<div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--c-success);margin-bottom:.4rem;">Strengths</div>' +
+      strengths.slice(0, 3).map(function (s) {
+        return '<div class="recruiter-card strength">• ' + s + '</div>';
+      }).join('');
+  }
+  var concernsEl = document.getElementById('concernsList');
+  if (concernsEl && weaknesses.length) {
+    concernsEl.innerHTML =
+      '<div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--c-danger);margin-bottom:.4rem;margin-top:.5rem;">Concerns</div>' +
+      weaknesses.slice(0, 3).map(function (s) {
+        return '<div class="recruiter-card concern">• ' + s + '</div>';
+      }).join('');
+  }
+  var recEl = document.getElementById('recruiterRec');
+  if (recEl) {
+    var hp = L.hiring_probability || 'Low';
+    var hpColor = String(hp).toLowerCase() === 'high'   ? 'var(--c-success)' :
+                  String(hp).toLowerCase() === 'medium' ? 'var(--c-warning)' : 'var(--c-danger)';
+    recEl.innerHTML = 'Hire Probability: <span style="color:' + hpColor + ';font-weight:700;">' + hp + '</span>';
+  }
+
+  /* ── 8. Recommendations (Groq format: top_recommendations is a plain string array) */
+  var topRecs = L.top_recommendations || [];
+  var recsEl  = document.getElementById('recsList');
+  if (recsEl) {
+    if (!topRecs.length) {
+      recsEl.innerHTML = '<div style="font-size:.82rem;color:var(--txt-muted);">No recommendations available.</div>';
+    } else {
+      var priColors = ['#ef4444','#f97316','#eab308','#64748b'];
+      recsEl.innerHTML = topRecs.slice(0, 10).map(function (rec, idx) {
+        var c = priColors[Math.min(idx, 3)];
+        return '<div class="rec-item">' +
+          '<span class="rec-priority" style="background:' + c + '22;color:' + c + ';">#' + (idx + 1) + '</span>' +
+          '<div style="flex:1;font-weight:600;color:var(--txt);">' + String(rec) + '</div>' +
+        '</div>';
+      }).join('');
+    }
+  }
+
+  /* ── 9. Score history line chart ─────────────────────────────────── */
+  var histCtx = document.getElementById('historyLineChart');
+  if (histCtx && RIQ.analyses.length > 1) {
+    var reversed = RIQ.analyses.slice().reverse();
+    new Chart(histCtx, {
+      type: 'line',
+      data: {
+        labels: reversed.map(function (a, i) { return '#' + (i + 1); }),
+        datasets: [{
+          label: 'ATS Score',
+          data: reversed.map(function (a) { return parseFloat(a.ats_score || 0); }),
+          borderColor: '#2563eb',
+          backgroundColor: 'rgba(37,99,235,.08)',
+          tension: 0.4,
+          fill: true,
+          pointRadius: 4,
+          pointBackgroundColor: reversed.map(function (a) { return scoreColor(a.ats_score); }),
+          borderWidth: 2,
+        }]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: { min: 0, max: 100, grid: { color: gridColor }, ticks: { color: labelColor, stepSize: 25 } },
+          x: { grid: { display: false },  ticks: { color: labelColor } },
+        },
+        plugins: { legend: { display: false }, tooltip: { callbacks: {
+          label: function (ctx) { return ' Score: ' + ctx.raw + ' — ' + scoreLevel(ctx.raw); }
+        }}},
+        animation: { duration: 1000, easing: 'easeOutQuart' },
+      }
+    });
+  }
+
+  /* Re-render on theme change */
+  document.getElementById('themeToggle') && document.getElementById('themeToggle').addEventListener('click', function () {
+    setTimeout(function () { Chart.instances && Object.values(Chart.instances).forEach(function (c) { c.update(); }); }, 50);
+  });
+
+}); /* DOMContentLoaded */
+</script>
+{% endblock %}

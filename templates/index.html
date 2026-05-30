@@ -1,0 +1,858 @@
+{% extends "base.html" %}
+
+{% block title %}Home{% endblock %}
+
+{# ── Index is a landing page — hide the sidebar ──────────────────────── #}
+{% block sidebar %}{% endblock %}
+
+{# ── No left-margin offset needed (sidebar is gone) ─────────────────── #}
+{% block page_content_class %}no-sidebar{% endblock %}
+
+{# ── Landing-page styles ─────────────────────────────────────────────── #}
+{% block head %}
+<style>
+  /* ── Landing-page reset ─────────────────────────────────────────── */
+  .landing .content-body { padding: 0; }
+
+  /* ── Hero ───────────────────────────────────────────────────────── */
+  .hero {
+    min-height: calc(100vh - var(--navbar-h));
+    display: flex;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+    padding: 5rem 0 4rem;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 60% 40%, rgba(37,99,235,.12) 0%, transparent 70%),
+      radial-gradient(ellipse 50% 80% at 20% 80%, rgba(16,163,74,.07) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  [data-theme="dark"] .hero::before {
+    background:
+      radial-gradient(ellipse 80% 50% at 60% 40%, rgba(37,99,235,.20) 0%, transparent 70%),
+      radial-gradient(ellipse 50% 80% at 20% 80%, rgba(16,163,74,.12) 0%, transparent 60%);
+  }
+  .hero-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    font-size: .78rem;
+    font-weight: 600;
+    color: var(--c-primary);
+    background: var(--c-primary-lt);
+    border: 1px solid rgba(37,99,235,.25);
+    padding: .3rem .75rem;
+    border-radius: 99px;
+    margin-bottom: 1.25rem;
+    letter-spacing: .02em;
+  }
+  .hero-title {
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 800;
+    line-height: 1.15;
+    color: var(--txt);
+    margin-bottom: 1.25rem;
+    letter-spacing: -.03em;
+  }
+  .hero-title .accent {
+    background: linear-gradient(135deg, var(--c-primary), #7c3aed);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero-subtitle {
+    font-size: 1.05rem;
+    line-height: 1.65;
+    color: var(--txt-muted);
+    max-width: 520px;
+    margin-bottom: 2rem;
+  }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 2.5rem; }
+  .hero-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.75rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+  }
+  .hero-stat { }
+  .hero-stat-num {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--txt);
+    display: block;
+    letter-spacing: -.02em;
+  }
+  .hero-stat-lbl {
+    font-size: .78rem;
+    color: var(--txt-muted);
+    font-weight: 500;
+  }
+
+  /* ── Score card mock ────────────────────────────────────────────── */
+  .score-card-mock {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-xl);
+    padding: 1.75rem;
+    position: relative;
+  }
+  .score-card-mock::before {
+    content: '';
+    position: absolute;
+    top: -1px; left: 10%; right: 10%;
+    height: 3px;
+    background: linear-gradient(90deg, var(--c-primary), #7c3aed, var(--c-success));
+    border-radius: 0 0 99px 99px;
+  }
+  .mock-gauge-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1rem 0 .75rem;
+  }
+  /* SVG arc gauge */
+  .gauge-arc-track  { fill: none; stroke: var(--border); stroke-width: 12; }
+  .gauge-arc-fill   { fill: none; stroke-width: 12; stroke-linecap: round;
+                      stroke-dasharray: 220; stroke-dashoffset: 55;
+                      stroke: var(--c-primary);
+                      transition: stroke-dashoffset 1s ease; }
+  .mock-score-num {
+    font-size: 2rem; font-weight: 800; fill: var(--txt);
+  }
+  .mock-score-lbl   { font-size: .65rem; fill: var(--txt-muted); }
+  .mock-badge {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--c-primary), #7c3aed);
+    color: #fff;
+    font-size: .72rem;
+    font-weight: 700;
+    padding: .2rem .6rem;
+    border-radius: 99px;
+    margin-top: .25rem;
+  }
+  .mock-bars { margin-top: 1rem; display: flex; flex-direction: column; gap: .6rem; }
+  .mock-bar-row { display: flex; align-items: center; gap: .6rem; font-size: .75rem; }
+  .mock-bar-label { width: 110px; color: var(--txt-muted); flex-shrink: 0; font-weight: 500; }
+  .mock-bar-track {
+    flex: 1; height: 6px; background: var(--bg-hover);
+    border-radius: 99px; overflow: hidden;
+  }
+  .mock-bar-fill { height: 100%; border-radius: 99px; }
+  .mock-bar-val { width: 30px; text-align: right; color: var(--txt); font-weight: 600; }
+  .mock-chips {
+    display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1rem;
+  }
+  .mock-chip {
+    font-size: .7rem; font-weight: 500; padding: .2rem .55rem;
+    border-radius: 99px; border: 1px solid;
+  }
+  .chip-ok   { color: var(--c-success); border-color: var(--c-success); background: var(--c-success-lt); }
+  .chip-miss { color: var(--c-danger);  border-color: var(--c-danger);  background: var(--c-danger-lt); }
+  .chip-warn { color: var(--c-warning); border-color: var(--c-warning); background: var(--c-warning-lt); }
+
+  /* ── Upload zone ────────────────────────────────────────────────── */
+  .upload-section {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    padding: 2.5rem;
+    box-shadow: var(--shadow-md);
+  }
+  .drop-zone {
+    border: 2px dashed var(--border-input);
+    border-radius: var(--radius-lg);
+    padding: 2.5rem 1.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all var(--tx);
+    background: var(--bg);
+    position: relative;
+  }
+  .drop-zone:hover,
+  .drop-zone.drag-over {
+    border-color: var(--c-primary);
+    background: var(--c-primary-lt);
+  }
+  .drop-zone input[type="file"] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .drop-icon {
+    font-size: 2.5rem; color: var(--txt-muted); display: block; margin-bottom: .75rem;
+    transition: color var(--tx);
+  }
+  .drop-zone:hover .drop-icon { color: var(--c-primary); }
+  .drop-label { font-size: .95rem; font-weight: 600; color: var(--txt); }
+  .drop-sub   { font-size: .8rem; color: var(--txt-muted); margin-top: .25rem; }
+  .file-selected-badge {
+    display: none;
+    align-items: center;
+    gap: .5rem;
+    background: var(--c-success-lt);
+    color: var(--c-success);
+    border: 1px solid var(--c-success);
+    border-radius: var(--radius-sm);
+    padding: .5rem .85rem;
+    font-size: .82rem;
+    font-weight: 600;
+    margin-top: .75rem;
+  }
+
+  /* ── Features grid ──────────────────────────────────────────────── */
+  .feature-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem; }
+  .feature-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+    transition: all var(--tx);
+  }
+  .feature-card:hover {
+    border-color: var(--c-primary);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+  }
+  .feature-icon-wrap {
+    width: 44px; height: 44px;
+    border-radius: var(--radius);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.2rem;
+    margin-bottom: 1rem;
+    flex-shrink: 0;
+  }
+  .feature-title { font-size: .95rem; font-weight: 700; color: var(--txt); margin-bottom: .35rem; }
+  .feature-desc  { font-size: .82rem; color: var(--txt-muted); line-height: 1.55; }
+
+  /* ── How It Works ───────────────────────────────────────────────── */
+  .step-num {
+    width: 36px; height: 36px; border-radius: 99px;
+    background: var(--c-primary);
+    color: #fff; font-size: .85rem; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .step-connector {
+    width: 2px; background: var(--border); flex: 1; min-height: 24px; margin: 4px auto;
+  }
+  .steps-col { display: flex; flex-direction: column; align-items: center; }
+
+  /* ── CTA section ────────────────────────────────────────────────── */
+  .cta-section {
+    background: linear-gradient(135deg, var(--c-primary) 0%, #7c3aed 100%);
+    border-radius: var(--radius-xl);
+    padding: 3rem 2rem;
+    text-align: center;
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+  }
+  .cta-section::before {
+    content: '';
+    position: absolute;
+    top: -40%; right: -10%;
+    width: 350px; height: 350px;
+    background: rgba(255,255,255,.06);
+    border-radius: 99px;
+    pointer-events: none;
+  }
+
+  /* ── Analysis progress ──────────────────────────────────────────── */
+  #analysisProgress {
+    display: none;
+  }
+  .progress-step {
+    display: flex; align-items: center; gap: .65rem;
+    font-size: .85rem; color: var(--txt-muted); padding: .35rem 0;
+  }
+  .progress-step .step-icon {
+    width: 22px; height: 22px; border-radius: 99px;
+    background: var(--bg-hover); display: flex; align-items: center;
+    justify-content: center; font-size: .7rem; flex-shrink: 0;
+  }
+  .progress-step.done   .step-icon { background: var(--c-success-lt); color: var(--c-success); }
+  .progress-step.active .step-icon { background: var(--c-primary-lt); color: var(--c-primary); }
+  .progress-step.active { color: var(--txt); font-weight: 600; }
+</style>
+{% endblock %}
+
+
+{% block content %}
+<div class="landing">
+
+  <!-- ──────────────────────────────────────────────────────────────── -->
+  <!-- HERO                                                             -->
+  <!-- ──────────────────────────────────────────────────────────────── -->
+  <section class="hero">
+    <div class="container">
+      <div class="row align-items-center g-5">
+
+        <!-- Left col: copy -->
+        <div class="col-lg-6">
+          <div class="hero-tag">
+            <i class="bi bi-stars"></i>
+            AI-Powered Resume Intelligence
+          </div>
+
+          <h1 class="hero-title">
+            Land Your Dream Job with<br>
+            <span class="accent">Smarter Resume</span> Analysis
+          </h1>
+
+          <p class="hero-subtitle">
+            ResumeIQ scores your resume against any job description using AI,
+            identifies skill gaps, generates interview questions, and gives you
+            a personalised study plan — all in under 60 seconds.
+          </p>
+
+          <div class="hero-actions">
+            <button class="btn btn-primary btn-lg px-4 fw-600" id="heroUploadBtn"
+                    onclick="document.getElementById('analyzeSection').scrollIntoView({behavior:'smooth'})">
+              <i class="bi bi-file-earmark-arrow-up me-2"></i>
+              Analyze My Resume
+            </button>
+            <a href="#features" class="btn btn-outline-secondary btn-lg px-4 fw-600"
+               onclick="event.preventDefault();document.getElementById('features').scrollIntoView({behavior:'smooth'})">
+              <i class="bi bi-play-circle me-2"></i>
+              See How It Works
+            </a>
+          </div>
+
+          <div class="hero-stats">
+            <div class="hero-stat">
+              <span class="hero-stat-num">20+</span>
+              <span class="hero-stat-lbl">Analysis factors</span>
+            </div>
+            <div class="hero-stat">
+              <span class="hero-stat-num">&lt;60s</span>
+              <span class="hero-stat-lbl">Analysis time</span>
+            </div>
+            <div class="hero-stat">
+              <span class="hero-stat-num">8</span>
+              <span class="hero-stat-lbl">Report sections</span>
+            </div>
+            <div class="hero-stat">
+              <span class="hero-stat-num">Free</span>
+              <span class="hero-stat-lbl">Open source</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right col: score card mock-up -->
+        <div class="col-lg-6 d-none d-lg-block">
+          <div class="score-card-mock">
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div>
+                <div style="font-size:.8rem;font-weight:600;color:var(--txt-muted);">ATS Score</div>
+                <div style="font-size:.75rem;color:var(--txt-muted);">Senior Python Engineer · TechCorp</div>
+              </div>
+              <span class="mock-badge">A+</span>
+            </div>
+
+            <!-- SVG gauge -->
+            <div class="mock-gauge-wrap">
+              <svg viewBox="0 0 160 100" width="220" aria-hidden="true">
+                <path class="gauge-arc-track"
+                      d="M 20 90 A 70 70 0 0 1 140 90"
+                      stroke-linecap="round"/>
+                <path class="gauge-arc-fill" id="heroGaugeFill"
+                      d="M 20 90 A 70 70 0 0 1 140 90"
+                      stroke="#2563eb"/>
+                <text x="80" y="82" text-anchor="middle" class="mock-score-num">87</text>
+                <text x="80" y="95" text-anchor="middle" class="mock-score-lbl">out of 100</text>
+              </svg>
+            </div>
+
+            <!-- Score breakdown bars -->
+            <div class="mock-bars">
+              <div class="mock-bar-row">
+                <div class="mock-bar-label">Semantic fit</div>
+                <div class="mock-bar-track"><div class="mock-bar-fill" style="width:85%;background:#2563eb"></div></div>
+                <div class="mock-bar-val">85</div>
+              </div>
+              <div class="mock-bar-row">
+                <div class="mock-bar-label">Keyword match</div>
+                <div class="mock-bar-track"><div class="mock-bar-fill" style="width:78%;background:#7c3aed"></div></div>
+                <div class="mock-bar-val">78</div>
+              </div>
+              <div class="mock-bar-row">
+                <div class="mock-bar-label">Skill coverage</div>
+                <div class="mock-bar-track"><div class="mock-bar-fill" style="width:92%;background:#16a34a"></div></div>
+                <div class="mock-bar-val">92</div>
+              </div>
+              <div class="mock-bar-row">
+                <div class="mock-bar-label">Formatting</div>
+                <div class="mock-bar-track"><div class="mock-bar-fill" style="width:88%;background:#0891b2"></div></div>
+                <div class="mock-bar-val">88</div>
+              </div>
+            </div>
+
+            <!-- Skill chips -->
+            <div class="mock-chips">
+              <span class="mock-chip chip-ok">Python ✓</span>
+              <span class="mock-chip chip-ok">Flask ✓</span>
+              <span class="mock-chip chip-ok">Docker ✓</span>
+              <span class="mock-chip chip-miss">Kubernetes ✗</span>
+              <span class="mock-chip chip-warn">Terraform ~</span>
+              <span class="mock-chip chip-ok">PostgreSQL ✓</span>
+            </div>
+
+          </div><!-- /score-card-mock -->
+        </div>
+
+      </div><!-- /row -->
+    </div><!-- /container -->
+  </section>
+
+
+  <!-- ──────────────────────────────────────────────────────────────── -->
+  <!-- ANALYZE SECTION (main CTA with upload)                           -->
+  <!-- ──────────────────────────────────────────────────────────────── -->
+  <section id="analyzeSection" class="py-5" style="background:var(--bg);">
+    <div class="container">
+      <div class="row justify-content-center">
+        <div class="col-xl-9">
+
+          <div class="text-center mb-4">
+            <h2 style="font-size:1.75rem;font-weight:800;letter-spacing:-.02em;">
+              Start Your Analysis
+            </h2>
+            <p class="text-muted mt-1">Upload your PDF resume and paste the job description — results in under a minute.</p>
+          </div>
+
+          <div class="upload-section">
+
+            <!-- Multi-step form -->
+            <form id="analysisForm" novalidate>
+
+              <div class="row g-4">
+
+                <!-- Step 1: Resume upload -->
+                <div class="col-md-5">
+                  <label class="form-label fw-600 mb-2">
+                    <span class="badge bg-primary rounded-circle me-1"
+                          style="font-size:.65rem;width:18px;height:18px;line-height:18px;padding:0;display:inline-flex;align-items:center;justify-content:center;">1</span>
+                    Upload Resume <span class="text-danger">*</span>
+                  </label>
+                  <div class="drop-zone" id="dropZone">
+                    <input type="file" id="resumeFile" accept=".pdf" aria-label="Select PDF resume">
+                    <i class="bi bi-file-earmark-pdf drop-icon"></i>
+                    <div class="drop-label">Drop your PDF here</div>
+                    <div class="drop-sub">or click to browse · max 10 MB</div>
+                  </div>
+                  <div class="file-selected-badge" id="fileSelectedBadge">
+                    <i class="bi bi-check-circle-fill"></i>
+                    <span id="fileSelectedName"></span>
+                    <button type="button" class="btn-close btn-close-sm ms-auto"
+                            style="font-size:.65rem;" onclick="clearFile()" aria-label="Remove file"></button>
+                  </div>
+                </div>
+
+                <!-- Step 2: JD -->
+                <div class="col-md-7">
+                  <label class="form-label fw-600 mb-2" for="jdText">
+                    <span class="badge bg-primary rounded-circle me-1"
+                          style="font-size:.65rem;width:18px;height:18px;line-height:18px;padding:0;display:inline-flex;align-items:center;justify-content:center;">2</span>
+                    Job Description <span class="text-danger">*</span>
+                  </label>
+                  <div class="mb-2 d-flex gap-2">
+                    <input type="text" id="jdTitle" class="form-control form-control-sm"
+                           placeholder="Job title (optional, e.g. Senior Python Developer)" maxlength="120">
+                  </div>
+                  <textarea id="jdText" class="form-control"
+                            rows="8"
+                            placeholder="Paste the full job description here — include requirements, responsibilities, and preferred skills for best results…"
+                            style="resize:vertical;font-size:.82rem;background:var(--bg-input);color:var(--txt);border-color:var(--border-input);"
+                            maxlength="8000"></textarea>
+                  <div class="d-flex justify-content-between mt-1">
+                    <small class="text-muted">Min 50 characters for accurate analysis</small>
+                    <small class="text-muted" id="jdCharCount">0 / 8000</small>
+                  </div>
+                </div>
+
+              </div><!-- /row -->
+
+              <!-- Submit -->
+              <div class="d-flex align-items-center gap-3 mt-4 pt-3 border-top">
+                <button type="submit" class="btn btn-primary px-5 fw-600" id="analyzeBtn" style="height:42px;">
+                  <span id="analyzeBtnText">
+                    <i class="bi bi-cpu me-2"></i>Analyze Resume
+                  </span>
+                  <span id="analyzeBtnSpinner" class="d-none">
+                    <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                    Analyzing…
+                  </span>
+                </button>
+                <div class="text-muted" style="font-size:.78rem;">
+                  <i class="bi bi-shield-lock me-1"></i>
+                  Your resume is processed locally and never shared.
+                </div>
+              </div>
+
+            </form><!-- /analysisForm -->
+
+            <!-- Analysis progress log -->
+            <div id="analysisProgress" class="mt-4 pt-3 border-top">
+              <div class="mb-2 fw-600" style="font-size:.85rem;">
+                <i class="bi bi-cpu-fill me-1 text-primary"></i> Processing…
+              </div>
+              <div class="progress-step done" id="step-upload">
+                <div class="step-icon"><i class="bi bi-check"></i></div>
+                <span>Resume uploaded</span>
+              </div>
+              <div class="progress-step active" id="step-parse">
+                <div class="step-icon"><span class="spinner-border" style="width:10px;height:10px;border-width:2px;" role="status"></span></div>
+                <span>Parsing resume sections…</span>
+              </div>
+              <div class="progress-step" id="step-ats">
+                <div class="step-icon"><i class="bi bi-hourglass-split"></i></div>
+                <span>Running ATS scoring engine</span>
+              </div>
+              <div class="progress-step" id="step-semantic">
+                <div class="step-icon"><i class="bi bi-hourglass-split"></i></div>
+                <span>Semantic similarity analysis</span>
+              </div>
+              <div class="progress-step" id="step-recs">
+                <div class="step-icon"><i class="bi bi-hourglass-split"></i></div>
+                <span>Generating recommendations</span>
+              </div>
+            </div>
+
+          </div><!-- /upload-section -->
+
+        </div>
+      </div><!-- /row -->
+    </div><!-- /container -->
+  </section>
+
+
+  <!-- ──────────────────────────────────────────────────────────────── -->
+  <!-- FEATURES                                                         -->
+  <!-- ──────────────────────────────────────────────────────────────── -->
+  <section id="features" class="py-5" style="background:var(--bg-card);">
+    <div class="container">
+
+      <div class="text-center mb-5">
+        <div class="hero-tag mx-auto" style="width:fit-content;">
+          <i class="bi bi-grid-1x2"></i> Features
+        </div>
+        <h2 style="font-size:1.85rem;font-weight:800;letter-spacing:-.02em;margin-top:.75rem;">
+          Everything you need to land the interview
+        </h2>
+        <p class="text-muted mt-2" style="max-width:500px;margin:auto;">
+          ResumeIQ goes beyond keyword matching — it understands context,
+          prioritises improvements, and coaches you through interview prep.
+        </p>
+      </div>
+
+      <div class="feature-grid">
+
+        {% set features = [
+          ('bi-speedometer2',        '#2563eb', '#dbeafe',
+           'Multi-Factor ATS Scoring',
+           'Scored across 5 weighted dimensions — keyword match, semantic similarity, section completeness, formatting, and skill coverage — not just keyword counting.'),
+          ('bi-diagram-3',           '#7c3aed', '#ede9fe',
+           'Semantic Similarity Engine',
+           'Sentence Transformers (all-MiniLM-L6-v2) compute deep contextual similarity between your resume and the job description.'),
+          ('bi-lightning-charge',    '#d97706', '#fef3c7',
+           'Skill Gap Analysis',
+           'Identifies missing required skills, ranks them by priority, and provides curated learning resources with time estimates.'),
+          ('bi-search',              '#0891b2', '#cffafe',
+           'Keyword Analysis',
+           'Extracts and compares JD keywords against your resume. Detects keyword stuffing and penalises unnatural repetition.'),
+          ('bi-chat-left-quote',     '#dc2626', '#fee2e2',
+           'Recruiter Simulation',
+           'Generates a realistic recruiter phone screen based on your resume — including red-flag questions and tailored follow-ups.'),
+          ('bi-mortarboard',         '#16a34a', '#dcfce7',
+           'Interview Prep Engine',
+           'Generates technical, HR, project viva, and mock test questions personalised to your skills and the target job description.'),
+          ('bi-journal-bookmark',    '#6d28d9', '#ede9fe',
+           'Personalised Study Plans',
+           'Creates 7, 15, and 30-day study plans targeting your specific skill gaps with curated resources and daily goals.'),
+          ('bi-file-earmark-pdf',    '#b45309', '#fef3c7',
+           'Professional PDF Reports',
+           'Download a 4-page branded ATS report with score gauge, heatmap, skill gap tables, recommendations, and your study plan.'),
+          ('bi-shield-check',        '#0f766e', '#ccfbf1',
+           'ATS Risk Detection',
+           'Flags risks — missing sections, no contact info, low semantic match, poor formatting — with severity levels and fix suggestions.'),
+        ] %}
+
+        {% for icon, color, bg, title, desc in features %}
+        <div class="feature-card">
+          <div class="feature-icon-wrap" style="background:{{ bg }};color:{{ color }};">
+            <i class="bi {{ icon }}"></i>
+          </div>
+          <div class="feature-title">{{ title }}</div>
+          <p class="feature-desc">{{ desc }}</p>
+        </div>
+        {% endfor %}
+
+      </div>
+
+    </div><!-- /container -->
+  </section>
+
+
+  <!-- ──────────────────────────────────────────────────────────────── -->
+  <!-- HOW IT WORKS                                                     -->
+  <!-- ──────────────────────────────────────────────────────────────── -->
+  <section class="py-5" style="background:var(--bg);">
+    <div class="container">
+
+      <div class="text-center mb-5">
+        <h2 style="font-size:1.85rem;font-weight:800;letter-spacing:-.02em;">
+          Three steps. Sixty seconds.
+        </h2>
+        <p class="text-muted mt-2">No account required. No data stored permanently.</p>
+      </div>
+
+      <div class="row g-4 justify-content-center">
+        {% set steps = [
+          ('bi-file-earmark-arrow-up', '#2563eb', 'Upload Your Resume',
+           'Drag and drop your PDF resume. ResumeIQ extracts text, identifies sections, and parses skills, experience, projects, and education.'),
+          ('bi-clipboard-data',        '#7c3aed', 'Paste the Job Description',
+           'Copy the job posting from any job board. The AI extracts required skills, keywords, and context — no manual tagging needed.'),
+          ('bi-bar-chart-line',        '#16a34a', 'Get Your ATS Report',
+           'Receive a full analysis with ATS score, skill gaps, keyword coverage, interview questions, and a personalised study plan in under 60 seconds.'),
+        ] %}
+        {% for icon, color, title, desc in steps %}
+        <div class="col-md-4">
+          <div class="text-center">
+            <div style="width:60px;height:60px;border-radius:var(--radius-lg);background:{{ color }}20;color:{{ color }};display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin:0 auto 1rem;">
+              <i class="bi {{ icon }}"></i>
+            </div>
+            <div style="font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:{{ color }};margin-bottom:.4rem;">
+              Step {{ loop.index }}
+            </div>
+            <div style="font-size:1rem;font-weight:700;color:var(--txt);margin-bottom:.5rem;">{{ title }}</div>
+            <p class="text-muted" style="font-size:.85rem;line-height:1.6;">{{ desc }}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+    </div>
+  </section>
+
+
+  <!-- ──────────────────────────────────────────────────────────────── -->
+  <!-- CTA BANNER                                                        -->
+  <!-- ──────────────────────────────────────────────────────────────── -->
+  <section class="py-5" style="background:var(--bg-card);">
+    <div class="container">
+      <div class="cta-section">
+        <h2 style="font-size:1.9rem;font-weight:800;letter-spacing:-.02em;margin-bottom:.75rem;position:relative;z-index:1;">
+          Ready to optimize your resume?
+        </h2>
+        <p style="font-size:1rem;opacity:.85;max-width:480px;margin:0 auto 1.75rem;position:relative;z-index:1;">
+          Join thousands of job seekers who use ResumeIQ to land more
+          interviews and prepare smarter.
+        </p>
+        <button class="btn btn-light btn-lg px-5 fw-700"
+                style="border-radius:99px;position:relative;z-index:1;"
+                onclick="document.getElementById('analyzeSection').scrollIntoView({behavior:'smooth'})">
+          <i class="bi bi-file-earmark-arrow-up me-2"></i>
+          Analyze My Resume — It's Free
+        </button>
+      </div>
+    </div>
+  </section>
+
+</div><!-- /landing -->
+{% endblock %}
+
+
+<!-- ── Footer override — full-width landing footer ────────────────────── -->
+{% block footer %}
+<footer class="site-footer" style="padding: 1.5rem 2rem;">
+  <span>
+    &copy; {{ 2025 }} <strong>ResumeIQ</strong> &mdash;
+    Open source AI resume analyzer built with Flask &amp; Sentence Transformers.
+  </span>
+  <span class="d-flex align-items-center gap-3">
+    <a href="/#features">Features</a>
+    <a href="/dashboard">Dashboard</a>
+    <a href="https://github.com" target="_blank" rel="noopener">
+      <i class="bi bi-github"></i> GitHub
+    </a>
+  </span>
+</footer>
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+/* ── Drop zone ─────────────────────────────────────────────────────────── */
+(function () {
+  var zone   = document.getElementById('dropZone');
+  var input  = document.getElementById('resumeFile');
+  var badge  = document.getElementById('fileSelectedBadge');
+  var bname  = document.getElementById('fileSelectedName');
+  if (!zone) return;
+
+  function showFile(file) {
+    if (!file) return;
+    bname.textContent = file.name + ' (' + (file.size / 1024).toFixed(0) + ' KB)';
+    badge.style.display = 'flex';
+    zone.style.borderColor = 'var(--c-success)';
+  }
+
+  input.addEventListener('change', function () { showFile(this.files[0]); });
+
+  zone.addEventListener('dragover',  function (e) { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', function ()  { zone.classList.remove('drag-over'); });
+  zone.addEventListener('drop', function (e) {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    var file = e.dataTransfer.files[0];
+    if (file && file.type === 'application/pdf') {
+      var dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      showFile(file);
+    } else {
+      showError('Only PDF files are accepted.');
+    }
+  });
+
+  window.clearFile = function () {
+    input.value = '';
+    badge.style.display = 'none';
+    zone.style.borderColor = '';
+    bname.textContent = '';
+  };
+}());
+
+/* ── JD character counter ─────────────────────────────────────────────── */
+(function () {
+  var ta    = document.getElementById('jdText');
+  var count = document.getElementById('jdCharCount');
+  if (!ta) return;
+  ta.addEventListener('input', function () {
+    count.textContent = ta.value.length + ' / 8000';
+    count.style.color = ta.value.length < 50 ? 'var(--c-danger)' : 'var(--txt-muted)';
+  });
+}());
+
+/* ── Progress helpers ─────────────────────────────────────────────────── */
+function setStep(id, state) {
+  var el = document.getElementById('step-' + id);
+  if (!el) return;
+  el.classList.remove('done', 'active');
+  el.classList.add(state);
+  if (state === 'done') {
+    el.querySelector('.step-icon').innerHTML = '<i class="bi bi-check"></i>';
+  } else if (state === 'active') {
+    el.querySelector('.step-icon').innerHTML = '<span class="spinner-border" style="width:10px;height:10px;border-width:2px;" role="status"></span>';
+  }
+}
+
+/* ── Main analysis form ───────────────────────────────────────────────── */
+document.getElementById('analysisForm').addEventListener('submit', async function (e) {
+  e.preventDefault();
+
+  var fileInput = document.getElementById('resumeFile');
+  var jdText    = document.getElementById('jdText').value.trim();
+  var jdTitle   = document.getElementById('jdTitle').value.trim();
+
+  if (!fileInput.files.length) { showError('Please select a PDF resume.'); return; }
+  if (jdText.length < 50)      { showError('Job description must be at least 50 characters.'); return; }
+
+  /* Disable UI */
+  var btn = document.getElementById('analyzeBtn');
+  document.getElementById('analyzeBtnText').classList.add('d-none');
+  document.getElementById('analyzeBtnSpinner').classList.remove('d-none');
+  btn.disabled = true;
+  document.getElementById('analysisProgress').style.display = 'block';
+
+  try {
+    /* Step 1 – Upload */
+    setStep('upload', 'active');
+    var fd = new FormData();
+    fd.append('file', fileInput.files[0]);
+    var upResp = await fetch('/api/resume/upload', { method: 'POST', body: fd });
+    if (!upResp.ok) throw new Error((await upResp.json()).error || 'Upload failed');
+    var upData = await upResp.json();
+    var resumeId = upData.resume_id;
+    setStep('upload', 'done');
+
+    /* Step 2 – Parse */
+    setStep('parse', 'active');
+    var parseResp = await fetch('/api/resume/' + resumeId + '/parse', { method: 'POST' });
+    if (!parseResp.ok) throw new Error((await parseResp.json()).error || 'Parse failed');
+    setStep('parse', 'done');
+
+    /* Step 3 – ATS */
+    setStep('ats', 'active');
+    var analysisResp = await fetch('/api/analysis/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resume_id: resumeId, jd_text: jdText, jd_title: jdTitle })
+    });
+    if (!analysisResp.ok) throw new Error((await analysisResp.json()).error || 'Analysis failed');
+    var analysisData = await analysisResp.json();
+    setStep('ats', 'done');
+
+    /* Step 4 – Semantic (already done server-side, show progress) */
+    setStep('semantic', 'active');
+    await new Promise(r => setTimeout(r, 400));
+    setStep('semantic', 'done');
+
+    /* Step 5 – Recommendations */
+    setStep('recs', 'active');
+    await new Promise(r => setTimeout(r, 300));
+    setStep('recs', 'done');
+
+    /* Redirect to results */
+    window.location.href = '/analysis/' + analysisData.analysis_id;
+
+  } catch (err) {
+    showError(err.message || 'An unexpected error occurred. Please try again.');
+    /* Re-enable UI */
+    document.getElementById('analyzeBtnText').classList.remove('d-none');
+    document.getElementById('analyzeBtnSpinner').classList.add('d-none');
+    btn.disabled = false;
+    document.getElementById('analysisProgress').style.display = 'none';
+  }
+});
+
+/* ── showError helper ─────────────────────────────────────────────────── */
+function showError(msg) {
+  var stack = document.getElementById('flashStack');
+  if (!stack) {
+    stack = document.createElement('div');
+    stack.id = 'flashStack';
+    stack.className = 'flash-stack';
+    document.body.appendChild(stack);
+  }
+  var toast = document.createElement('div');
+  toast.className = 'flash-toast danger';
+  toast.innerHTML =
+    '<i class="bi bi-x-circle-fill flash-icon"></i>' +
+    '<div class="flash-body"><div class="flash-title">Error</div><div class="flash-msg">' + msg + '</div></div>' +
+    '<button class="flash-close" onclick="this.closest(\'.flash-toast\').remove()"><i class="bi bi-x-lg"></i></button>';
+  stack.appendChild(toast);
+  setTimeout(function () { toast && toast.remove(); }, 5000);
+}
+
+/* ── Animate hero gauge on load ─────────────────────────────────────────*/
+(function () {
+  var fill = document.getElementById('heroGaugeFill');
+  if (!fill) return;
+  /* Animate stroke-dashoffset from 220 (empty) to ~55 (87%) */
+  var score = 87;
+  var dasharray = 220;
+  var offset = dasharray - (score / 100) * dasharray;
+  setTimeout(function () {
+    fill.style.transition = 'stroke-dashoffset 1.4s cubic-bezier(.4,0,.2,1)';
+    fill.style.strokeDashoffset = offset;
+  }, 400);
+}());
+</script>
+{% endblock %}

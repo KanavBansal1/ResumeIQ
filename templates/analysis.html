@@ -1,0 +1,834 @@
+{% extends "base.html" %}
+
+{# ── Groq-format variable aliases ─────────────────────────────────────────── #}
+{% set score      = analysis.ats_score                | float %}
+{% set kw_score   = analysis.keyword_match_percentage | float %}
+{% set sk_score   = analysis.skill_match_percentage   | float %}
+{% set conf_score = analysis.confidence_score         | float %}
+{% set grade      = analysis.ats_grade or '?' %}
+{% set bd         = analysis.ats_breakdown  or {} %}
+{% set ss         = analysis.section_scores or {} %}
+{# recruiter_feedback is now a plain string in the Groq format #}
+{% set fb_str     = analysis.recruiter_feedback or '' %}
+{% set strengths  = analysis.strengths  or [] %}
+{% set weaknesses = analysis.weaknesses or [] %}
+{% set ats_risks  = analysis.ats_risks  or [] %}
+{% set top_recs   = analysis.top_recommendations or [] %}
+{% set hire_prob  = analysis.hiring_probability or 'Low' %}
+
+{# Score → colour macro #}
+{% macro sc(v) %}{% if v|float >= 75 %}var(--c-success){% elif v|float >= 60 %}#eab308{% elif v|float >= 40 %}var(--c-warning){% else %}var(--c-danger){% endif %}{% endmacro %}
+{% macro sb(v) %}{% if v|float >= 75 %}var(--c-success-lt){% elif v|float >= 60 %}#fef9c3{% elif v|float >= 40 %}var(--c-warning-lt){% else %}var(--c-danger-lt){% endif %}{% endmacro %}
+
+{% block title %}Analysis — {{ resume.original_name or 'Resume' }}{% endblock %}
+
+{# ────────────────────────────────────────────────────────────────────────── #}
+{% block head %}
+<style>
+/* ── Page-level tokens ─────────────────────────────────────────── */
+.score-hero { font-size: 3.5rem; font-weight: 900; letter-spacing: -.06em; line-height: 1; }
+.grade-hero {
+  display: inline-block; font-size: 1rem; font-weight: 800;
+  padding: .25rem .8rem; border-radius: 99px; vertical-align: middle;
+  margin-left: .4rem;
+}
+
+/* ── Metric row inside panels ──────────────────────────────────── */
+.metric-row {
+  display: flex; align-items: center; gap: .65rem;
+  padding: .55rem 0; border-bottom: 1px solid var(--border);
+  font-size: .82rem;
+}
+.metric-row:last-child { border-bottom: none; }
+.metric-icon { width: 30px; height: 30px; border-radius: var(--radius-sm);
+               display: flex; align-items: center; justify-content: center;
+               font-size: .85rem; flex-shrink: 0; }
+.metric-label { flex: 1; color: var(--txt-muted); font-weight: 500; }
+.metric-track { width: 80px; }
+.metric-bar   { height: 5px; border-radius: 99px; background: var(--bg-hover); overflow: hidden; }
+.metric-fill  { height: 100%; border-radius: 99px; transition: width .8s ease; }
+.metric-val   { width: 38px; text-align: right; font-weight: 700; color: var(--txt); font-size: .82rem; }
+
+/* ── Score bars ────────────────────────────────────────────────── */
+.sbar-row { display: grid; grid-template-columns: 140px 1fr 36px; align-items: center;
+            gap: .6rem; margin-bottom: .5rem; font-size: .8rem; }
+.sbar-label { color: var(--txt-muted); font-weight: 500; }
+.sbar-track { height: 7px; background: var(--bg-hover); border-radius: 99px; overflow: hidden; }
+.sbar-fill  { height: 100%; border-radius: 99px; animation: barGrow .9s ease both; }
+.sbar-val   { font-weight: 700; text-align: right; }
+
+/* ── Skill / keyword tags ──────────────────────────────────────── */
+.tag-cloud { display: flex; flex-wrap: wrap; gap: .35rem; }
+.stag {
+  font-size: .72rem; font-weight: 600; padding: .18rem .55rem;
+  border-radius: 99px; border: 1px solid;
+  display: inline-flex; align-items: center; gap: .25rem;
+  transition: transform .15s;
+}
+.stag:hover { transform: scale(1.05); }
+.stag-ok   { color: var(--c-success); border-color: var(--c-success); background: var(--c-success-lt); }
+.stag-miss { color: var(--c-danger);  border-color: var(--c-danger);  background: var(--c-danger-lt); }
+.stag-warn { color: var(--c-warning); border-color: var(--c-warning); background: var(--c-warning-lt); }
+.stag-pri  { color: #7c3aed; border-color: #7c3aed; background: #ede9fe; }
+[data-theme="dark"] .stag-pri { background: #2e1065; }
+
+/* ── Heatmap ───────────────────────────────────────────────────── */
+.hm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px,1fr)); gap: .55rem; }
+.hm-cell {
+  border-radius: var(--radius); padding: .75rem .5rem; text-align: center;
+  border: 1px solid; cursor: default; transition: transform .18s, box-shadow .18s;
+  animation: fadeInUp .4s ease both;
+}
+.hm-cell:hover { transform: scale(1.05); box-shadow: var(--shadow-md); }
+.hm-lbl { font-size: .65rem; font-weight: 700; text-transform: uppercase;
+          letter-spacing: .05em; opacity: .8; display: block; margin-bottom: .2rem; }
+.hm-num { font-size: 1.25rem; font-weight: 800; display: block; line-height: 1; }
+.hm-lvl { font-size: .62rem; font-weight: 600; opacity: .7; display: block; margin-top: .2rem; text-transform: capitalize; }
+
+.hm-excellent { background:rgba(22,163,74,.14);  border-color:rgba(22,163,74,.3);  color:#14532d; }
+.hm-good      { background:rgba(34,197,94,.12);  border-color:rgba(34,197,94,.25); color:#166534; }
+.hm-average   { background:rgba(234,179,8,.12);  border-color:rgba(234,179,8,.25); color:#713f12; }
+.hm-below     { background:rgba(249,115,22,.12); border-color:rgba(249,115,22,.25);color:#9a3412; }
+.hm-poor      { background:rgba(239,68,68,.12);  border-color:rgba(239,68,68,.25); color:#7f1d1d; }
+.hm-missing   { background:var(--bg-hover);      border-color:var(--border);       color:var(--txt-muted); }
+
+[data-theme="dark"] .hm-excellent { background:rgba(22,163,74,.22);  color:#86efac; }
+[data-theme="dark"] .hm-good      { background:rgba(34,197,94,.18);  color:#4ade80; }
+[data-theme="dark"] .hm-average   { background:rgba(234,179,8,.18);  color:#fcd34d; }
+[data-theme="dark"] .hm-below     { background:rgba(249,115,22,.18); color:#fdba74; }
+[data-theme="dark"] .hm-poor      { background:rgba(239,68,68,.18);  color:#fca5a5; }
+
+/* ── Recruiter / feedback cards ────────────────────────────────── */
+.fb-card {
+  padding: .75rem .9rem; border-radius: var(--radius);
+  background: var(--bg); border: 1px solid var(--border);
+  font-size: .82rem; line-height: 1.55; margin-bottom: .45rem;
+}
+.fb-card.fb-str  { border-left: 3px solid var(--c-success); }
+.fb-card.fb-con  { border-left: 3px solid var(--c-danger);  }
+
+/* ── Risk cards ────────────────────────────────────────────────── */
+.risk-card {
+  display: flex; align-items: flex-start; gap: .6rem;
+  padding: .7rem .9rem; border-radius: var(--radius);
+  border: 1px solid; margin-bottom: .45rem; font-size: .82rem;
+  animation: fadeInUp .3s ease both;
+}
+.risk-card.sev-high   { background: var(--c-danger-lt);  border-color: var(--c-danger);  }
+.risk-card.sev-medium { background: var(--c-warning-lt); border-color: var(--c-warning); }
+.risk-card.sev-low    { background: var(--c-primary-lt); border-color: var(--c-primary); }
+.sev-badge {
+  font-size: .6rem; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .05em; padding: .1rem .42rem; border-radius: 99px;
+  flex-shrink: 0; white-space: nowrap; margin-top: 2px;
+}
+.sev-high   .sev-badge { background: var(--c-danger);  color: #fff; }
+.sev-medium .sev-badge { background: var(--c-warning); color: #fff; }
+.sev-low    .sev-badge { background: var(--c-primary); color: #fff; }
+
+/* ── Recommendation item ───────────────────────────────────────── */
+.rec-item {
+  display: flex; gap: .6rem; align-items: flex-start;
+  padding: .6rem 0; border-bottom: 1px solid var(--border); font-size: .82rem;
+}
+.rec-item:last-child { border-bottom: none; }
+.rec-pri {
+  font-size: .6rem; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .05em; padding: .12rem .42rem; border-radius: 99px;
+  flex-shrink: 0; margin-top: 2px;
+}
+.prio-1 { background: var(--c-danger-lt);  color: var(--c-danger);  border: 1px solid var(--c-danger);  }
+.prio-2 { background: var(--c-warning-lt); color: var(--c-warning); border: 1px solid var(--c-warning); }
+.prio-3 { background: var(--c-primary-lt); color: var(--c-primary); border: 1px solid var(--c-primary); }
+.prio-4 { background: var(--bg-hover);     color: var(--txt-muted); border: 1px solid var(--border); }
+.rec-action { font-weight: 600; color: var(--txt); }
+.rec-meta   { font-size: .74rem; color: var(--txt-muted); margin-top: 1px; }
+
+/* ── Recommended skill row ─────────────────────────────────────── */
+.rsk-row {
+  display: flex; align-items: center; gap: .6rem;
+  padding: .6rem 0; border-bottom: 1px solid var(--border); font-size: .82rem;
+}
+.rsk-row:last-child { border-bottom: none; }
+.rsk-name { font-weight: 700; color: var(--txt); flex: 1; }
+.rsk-reason { font-size: .75rem; color: var(--txt-muted); }
+.rsk-resource { font-size: .72rem; color: var(--c-primary); }
+
+/* ── Stuffing alert ────────────────────────────────────────────── */
+.stuffing-alert {
+  background: var(--c-danger-lt); border: 1px solid var(--c-danger);
+  border-radius: var(--radius); padding: .85rem 1rem;
+  font-size: .83rem; display: flex; align-items: flex-start; gap: .6rem;
+}
+
+/* ── Gauge wrap ────────────────────────────────────────────────── */
+.gauge-wrap { position: relative; width: 180px; height: 180px; margin: 0 auto; }
+.gauge-center {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; pointer-events: none;
+}
+
+/* ── Interview CTA banner ──────────────────────────────────────── */
+.interview-cta {
+  background: linear-gradient(135deg, var(--c-primary) 0%, #7c3aed 100%);
+  border-radius: var(--radius-xl); padding: 1.5rem 2rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  color: #fff; flex-wrap: wrap;
+}
+.interview-cta h5 { font-size: 1rem; font-weight: 700; margin: 0; }
+.interview-cta p  { font-size: .82rem; opacity: .85; margin: .2rem 0 0; }
+</style>
+{% endblock %}
+
+{# ────────────────────────────────────────────────────────────────────────── #}
+{% block page_header %}
+<div class="content-body pb-0">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title" style="font-size:1.2rem;">
+        <i class="bi bi-file-earmark-bar-graph me-2 text-primary"></i>
+        {{ resume.original_name or 'Resume Analysis' }}
+      </h1>
+      <p class="page-subtitle">
+        {% if jd.title %}Target role: <strong>{{ jd.title }}</strong>{% if jd.company %} · {{ jd.company }}{% endif %} &nbsp;·&nbsp;{% endif %}
+        {{ analysis.created_at[:10] if analysis.created_at else '' }}
+      </p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="/dashboard" class="btn btn-sm btn-ghost" style="height:34px;">
+        <i class="bi bi-arrow-left"></i> Back
+      </a>
+      <a href="/api/analysis/{{ analysis.id }}/report.pdf"
+         target="_blank" rel="noopener"
+         class="btn btn-sm btn-ghost" style="height:34px;">
+        <i class="bi bi-file-earmark-pdf text-danger"></i> PDF Report
+      </a>
+      <button class="btn btn-sm btn-primary" id="interviewPrepBtn" style="height:34px;">
+        <i class="bi bi-mortarboard me-1"></i> Interview Prep
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{# ────────────────────────────────────────────────────────────────────────── #}
+{% block content %}
+<script>
+/* Serialize analysis data for JS chart initialization */
+const ANALYSIS = {{ analysis | tojson | safe }};
+</script>
+
+<div class="content-body">
+
+  {# ── Stuffing alert (shown before everything if detected) ─────────────── #}
+  {% if analysis.keyword_stuffing_detected %}
+  <div class="stuffing-alert mb-4">
+    <i class="bi bi-exclamation-triangle-fill text-danger" style="font-size:1.1rem;flex-shrink:0;margin-top:1px;"></i>
+    <div>
+      <strong>Keyword stuffing detected</strong> — your ATS score was penalised by
+      <strong>{{ analysis.stuffing_penalty | float | round(1) }} points</strong>.
+      Flagged words:
+      {% for w in analysis.stuffing_words[:5] %}<code>{{ w }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.
+      Reduce unnatural repetition to improve your score.
+    </div>
+  </div>
+  {% endif %}
+
+  {# ══════════════════════════════════════════════════════════════ #}
+  {# ROW 1: ATS Score + Key Metrics                               #}
+  {# ══════════════════════════════════════════════════════════════ #}
+  <div class="row g-3 mb-4">
+
+    {# Gauge panel #}
+    <div class="col-md-4">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <span class="panel-title"><i class="bi bi-speedometer2 text-primary"></i> ATS Score</span>
+          <span style="font-size:.72rem;color:var(--txt-muted);">{{ analysis.id[:8] }}…</span>
+        </div>
+        <div class="panel-body d-flex flex-column align-items-center">
+          <div class="gauge-wrap">
+            <canvas id="atsGauge" width="180" height="180"></canvas>
+            <div class="gauge-center">
+              <div class="score-hero" style="color:{{ sc(score) }};">{{ score | int }}</div>
+              <div style="font-size:.72rem;color:var(--txt-muted);">/ 100</div>
+              <span class="grade-hero mt-1"
+                    style="background:{{ sb(score) }};color:{{ sc(score) }};">
+                {{ grade }}
+              </span>
+            </div>
+          </div>
+          <div class="mt-2 text-center">
+            <div style="font-size:.82rem;font-weight:600;color:{{ sc(score) }};">
+              {% if score >= 90 %}Excellent
+              {% elif score >= 75 %}Good
+              {% elif score >= 60 %}Average
+              {% elif score >= 40 %}Below Average
+              {% else %}Needs Improvement{% endif %}
+            </div>
+            {% if analysis.industry %}
+            <div style="font-size:.75rem;color:var(--txt-muted);margin-top:2px;">
+              <i class="bi bi-buildings me-1"></i>{{ analysis.industry }}
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# Key metrics #}
+    <div class="col-md-8">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <span class="panel-title"><i class="bi bi-bar-chart-steps text-primary"></i> Score Components</span>
+        </div>
+        <div class="panel-body">
+
+          {% set metrics = [
+            ('Semantic Similarity',    bd.get('semantic_score', sem_score),     30, 'bi-diagram-2',         '#2563eb'),
+            ('Keyword Coverage',       bd.get('keyword_match_score', kw_score), 25, 'bi-tags',               '#7c3aed'),
+            ('Section Completeness',   bd.get('section_completeness_score', analysis.completeness_score), 20, 'bi-layers', '#0891b2'),
+            ('Skill Match',            bd.get('skill_match_score', 0),          15, 'bi-lightning-charge',   '#16a34a'),
+            ('Formatting',             bd.get('formatting_score', analysis.readability_score), 10, 'bi-text-paragraph', '#d97706'),
+          ] %}
+          {% for label, val, weight, icon, color in metrics %}
+          {% set v = val | float %}
+          <div class="sbar-row">
+            <div class="sbar-label" title="{{ label }}">
+              <i class="bi {{ icon }} me-1" style="color:{{ color }};"></i>{{ label }}
+              <span style="font-size:.7rem;color:var(--txt-light);">({{ weight }}%)</span>
+            </div>
+            <div class="sbar-track">
+              <div class="sbar-fill" style="width:{{ v }}%;background:{{ sc(v) }};animation-delay:{{ loop.index0 * 0.07 }}s;"></div>
+            </div>
+            <div class="sbar-val" style="color:{{ sc(v) }};">{{ v | int }}</div>
+          </div>
+          {% endfor %}
+
+          <hr style="border-color:var(--border);margin:.85rem 0;">
+
+          {# Small metric pills row #}
+          <div class="row g-2">
+            {% set pills = [
+              ('Confidence',       conf_score,  '%',  'bi-shield-check',   'var(--c-primary)'),
+              ('Hire Probability', analysis.hiring_probability, '',  'bi-person-check', 'var(--c-success)'),
+              ('Interview Ready',  analysis.interview_readiness_score | float, '', 'bi-mortarboard', '#7c3aed'),
+              ('Resume Words',     resume.word_count, '', 'bi-file-text', 'var(--c-info)'),
+            ] %}
+            {% for label, val, suffix, icon, color in pills %}
+            <div class="col-6 col-xl-3">
+              <div style="background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:.5rem .7rem;">
+                <div style="font-size:.68rem;color:var(--txt-muted);margin-bottom:1px;">
+                  <i class="bi {{ icon }}" style="color:{{ color }};margin-right:3px;"></i>{{ label }}
+                </div>
+                <div style="font-size:.9rem;font-weight:700;color:{{ color }};">
+                  {{ val | float | round(0) | int }}{{ suffix }}
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </div>{# /row 1 #}
+
+  {# ══════════════════════════════════════════════════════════════ #}
+  {# ROW 2: Section Scores + Strength Heatmap                     #}
+  {# ══════════════════════════════════════════════════════════════ #}
+  <div class="row g-3 mb-4">
+
+    {# Section scores #}
+    <div class="col-md-5">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <span class="panel-title"><i class="bi bi-layers text-primary"></i> Section Scores</span>
+        </div>
+        <div class="panel-body">
+          {% set sections_display = [
+            ('Skills',         ss.get('skills',         0)),
+            ('Education',      ss.get('education',      0)),
+            ('Experience',     ss.get('experience',     0)),
+            ('Projects',       ss.get('projects',       0)),
+            ('Certifications', ss.get('certifications', 0)),
+          ] %}
+          {% for sec_name, sec_val in sections_display %}
+          {% set v = sec_val | float %}
+          <div class="sbar-row">
+            <div class="sbar-label">{{ sec_name }}</div>
+            <div class="sbar-track">
+              <div class="sbar-fill" style="width:{{ v }}%;background:{{ sc(v) }};animation-delay:{{ loop.index0 * 0.1 }}s;"></div>
+            </div>
+            <div class="sbar-val" style="color:{{ sc(v) }};">{{ v | int }}</div>
+          </div>
+          {% endfor %}
+
+          {% if analysis.section_similarities %}
+          <hr style="border-color:var(--border);margin:.85rem 0;">
+          <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--txt-muted);margin-bottom:.5rem;">
+            Semantic JD alignment per section
+          </div>
+          {% for sec_name, sim_val in analysis.section_similarities.items() %}
+          {% set v = sim_val | float %}
+          <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.35rem;font-size:.76rem;">
+            <span style="width:90px;flex-shrink:0;color:var(--txt-muted);">{{ sec_name | title }}</span>
+            <div style="flex:1;height:4px;border-radius:99px;background:var(--bg-hover);overflow:hidden;">
+              <div style="width:{{ v }}%;height:100%;border-radius:99px;background:{{ sc(v) }};"></div>
+            </div>
+            <span style="width:28px;text-align:right;font-weight:700;color:{{ sc(v) }};">{{ v | int }}</span>
+          </div>
+          {% endfor %}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    {# Strength heatmap #}
+    <div class="col-md-7">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <span class="panel-title"><i class="bi bi-grid-3x3-gap text-primary"></i> Strength Heatmap</span>
+          <div style="font-size:.7rem;color:var(--txt-muted);display:flex;gap:.5rem;align-items:center;">
+            <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#ef4444;"></span>Poor
+            <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#22c55e;margin-left:4px;"></span>Strong
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="hm-grid" id="heatmapGrid">
+            {% if analysis.strength_heatmap %}
+              {% for key, val in analysis.strength_heatmap.items() %}
+              {% if val is mapping %}
+                {% set v = val.get('score', 0) | float %}
+                {% set level = val.get('level', '') %}
+              {% else %}
+                {% set v = val | float %}
+                {% set level = '' %}
+              {% endif %}
+              {% if v >= 90 %}{% set hm_cls = 'hm-excellent' %}
+              {% elif v >= 75 %}{% set hm_cls = 'hm-good' %}
+              {% elif v >= 60 %}{% set hm_cls = 'hm-average' %}
+              {% elif v > 0  %}{% set hm_cls = 'hm-below' %}
+              {% else %}{% set hm_cls = 'hm-missing' %}{% endif %}
+              <div class="hm-cell {{ hm_cls }}"
+                   title="{{ key | replace('_',' ') | title }}: {{ v | int }}/100"
+                   style="animation-delay:{{ loop.index0 * 0.05 }}s;">
+                <span class="hm-lbl">{{ key | replace('_',' ') | replace('fit','') | title | truncate(12,true,'') }}</span>
+                <span class="hm-num">{{ v | int }}</span>
+                <span class="hm-lvl">
+                  {% if v >= 90 %}Excellent
+                  {% elif v >= 75 %}Good
+                  {% elif v >= 60 %}Average
+                  {% elif v > 0  %}Weak
+                  {% else %}Missing{% endif %}
+                </span>
+              </div>
+              {% endfor %}
+            {% else %}
+              <p style="font-size:.82rem;color:var(--txt-muted);">Heatmap data not available.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>{# /row 2 #}
+
+  {# ══════════════════════════════════════════════════════════════ #}
+  {# ROW 3: Skill Gap                                             #}
+  {# ══════════════════════════════════════════════════════════════ #}
+  <div class="row g-3 mb-4">
+
+    <div class="col-md-6">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <span class="panel-title">
+            <i class="bi bi-check-circle text-success"></i>
+            Present Skills
+            <span style="font-size:.72rem;background:var(--c-success-lt);color:var(--c-success);padding:.1rem .4rem;border-radius:99px;margin-left:.25rem;">
+              {{ analysis.present_skills | length }}
+            </span>
+          </span>
+        </div>
+        <div class="panel-body">
+          {% if analysis.present_skills %}
+          <div class="tag-cloud">
+            {% for sk in analysis.present_skills %}
+            <span class="stag stag-ok">
+              <i class="bi bi-check-circle-fill" style="font-size:.6rem;"></i>{{ sk }}
+            </span>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p style="font-size:.82rem;color:var(--txt-muted);">No matched skills detected.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-6">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <span class="panel-title">
+            <i class="bi bi-x-circle text-danger"></i>
+            Missing Skills
+            <span style="font-size:.72rem;background:var(--c-danger-lt);color:var(--c-danger);padding:.1rem .4rem;border-radius:99px;margin-left:.25rem;">
+              {{ analysis.missing_skills | length }}
+            </span>
+          </span>
+        </div>
+        <div class="panel-body">
+          {% if analysis.missing_skills %}
+          <div class="tag-cloud mb-3">
+            {% for sk in analysis.missing_skills %}
+            <span class="stag stag-miss">
+              <i class="bi bi-x-circle-fill" style="font-size:.6rem;"></i>{{ sk }}
+            </span>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p style="font-size:.82rem;color:var(--c-success);font-weight:600;">
+            <i class="bi bi-check-circle-fill me-1"></i>All required skills are present!
+          </p>
+          {% endif %}
+
+          {% if analysis.recommended_skills %}
+          <div style="border-top:1px solid var(--border);padding-top:.75rem;margin-top:.25rem;">
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--txt-muted);margin-bottom:.5rem;">
+              <i class="bi bi-lightbulb me-1"></i>Recommended to learn
+            </div>
+            {% for sk in analysis.recommended_skills[:5] %}
+            {% set sk_name = sk.get('skill', sk) if sk is mapping else sk %}
+            {% set sk_pri  = sk.get('priority', 1) if sk is mapping else 1 %}
+            {% set sk_rsn  = sk.get('reason', '') if sk is mapping else '' %}
+            <div class="rsk-row">
+              <span class="stag {% if sk_pri == 3 %}stag-miss{% elif sk_pri == 2 %}stag-warn{% else %}stag-pri{% endif %}" style="font-size:.65rem;">
+                {{ 'HIGH' if sk_pri == 3 else 'MED' if sk_pri == 2 else 'LOW' }}
+              </span>
+              <div style="flex:1;min-width:0;">
+                <div class="rsk-name">{{ sk_name }}</div>
+                {% if sk_rsn %}<div class="rsk-reason">{{ sk_rsn }}</div>{% endif %}
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+  </div>{# /row 3 #}
+
+  {# ══════════════════════════════════════════════════════════════ #}
+  {# ROW 4: Keyword Analysis                                      #}
+  {# ══════════════════════════════════════════════════════════════ #}
+  <div class="row g-3 mb-4">
+
+    <div class="col-md-6">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <span class="panel-title"><i class="bi bi-tags text-primary"></i> Present Keywords</span>
+          <span style="font-size:.75rem;font-weight:700;color:{{ sc(kw_score) }};">
+            Coverage: {{ kw_score | int }}%
+          </span>
+        </div>
+        <div class="panel-body">
+          {% if analysis.present_keywords %}
+
+          {# Top keywords by density as mini bars #}
+          {% if analysis.keyword_density %}
+          <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--txt-muted);margin-bottom:.5rem;">
+            Frequency in resume
+          </div>
+          {% set sorted_kw = analysis.keyword_density.items() | list | sort(attribute=1, reverse=True) %}
+          {% for kw, cnt in sorted_kw[:8] %}
+          {% set max_cnt = sorted_kw[0][1] if sorted_kw else 1 %}
+          <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.4rem;font-size:.76rem;">
+            <span style="width:85px;flex-shrink:0;font-weight:600;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ kw }}">{{ kw }}</span>
+            <div style="flex:1;height:5px;border-radius:99px;background:var(--bg-hover);overflow:hidden;">
+              <div style="width:{{ (cnt / max_cnt * 100) | int }}%;height:100%;border-radius:99px;background:var(--c-primary);transition:width .8s;"></div>
+            </div>
+            <span style="width:20px;text-align:right;color:var(--txt-muted);">{{ cnt }}</span>
+          </div>
+          {% endfor %}
+          <hr style="border-color:var(--border);margin:.75rem 0;">
+          {% endif %}
+
+          <div class="tag-cloud">
+            {% for kw in analysis.present_keywords[:16] %}
+            <span class="stag stag-ok" style="font-size:.68rem;">{{ kw }}</span>
+            {% endfor %}
+            {% if analysis.present_keywords | length > 16 %}
+            <span class="stag" style="background:var(--bg-hover);color:var(--txt-muted);border-color:var(--border);">
+              +{{ analysis.present_keywords | length - 16 }} more
+            </span>
+            {% endif %}
+          </div>
+          {% else %}
+          <p style="font-size:.82rem;color:var(--txt-muted);">No matching keywords found.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-6">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <span class="panel-title"><i class="bi bi-tag text-danger"></i> Missing Keywords</span>
+          <span style="font-size:.72rem;color:var(--txt-muted);">
+            {{ analysis.missing_keywords | length }} from JD
+          </span>
+        </div>
+        <div class="panel-body">
+          {% if analysis.missing_keywords %}
+          <div class="tag-cloud mb-3">
+            {% for kw in analysis.missing_keywords[:18] %}
+            <span class="stag stag-miss" style="font-size:.68rem;">{{ kw }}</span>
+            {% endfor %}
+          </div>
+          <div style="padding:.65rem .8rem;background:var(--c-warning-lt);border:1px solid var(--c-warning);border-radius:var(--radius-sm);font-size:.78rem;color:var(--txt);">
+            <i class="bi bi-lightbulb-fill text-warning me-1"></i>
+            Add these keywords <strong>naturally</strong> to your resume. Avoid stuffing — integrate them into context-appropriate sentences.
+          </div>
+          {% else %}
+          <div style="padding:.85rem 1rem;background:var(--c-success-lt);border:1px solid var(--c-success);border-radius:var(--radius);font-size:.82rem;color:var(--c-success);font-weight:600;">
+            <i class="bi bi-check-circle-fill me-1"></i>
+            All key JD keywords are present in your resume!
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+  </div>{# /row 4 #}
+
+  {# ══════════════════════════════════════════════════════════════ #}
+  {# ROW 5: Recruiter Feedback                                    #}
+  {# ══════════════════════════════════════════════════════════════ #}
+  {% if fb_str or strengths or weaknesses %}
+  <div class="panel mb-4">
+    <div class="panel-header">
+      <span class="panel-title"><i class="bi bi-person-workspace text-primary"></i> Recruiter Simulation Feedback</span>
+      <span style="font-size:.78rem;font-weight:700;
+            color:{% if hire_prob == 'High' %}var(--c-success){% elif hire_prob == 'Medium' %}var(--c-warning){% else %}var(--c-danger){% endif %};">
+        Hire Probability: {{ hire_prob }}
+      </span>
+    </div>
+    <div class="panel-body">
+
+      {% if fb_str %}
+      <blockquote style="border-left:3px solid var(--c-primary);padding-left:.9rem;margin:0 0 1rem;font-size:.85rem;color:var(--txt-muted);font-style:italic;line-height:1.6;">
+        "{{ fb_str }}"
+      </blockquote>
+      {% endif %}
+
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--c-success);margin-bottom:.4rem;">
+            <i class="bi bi-hand-thumbs-up me-1"></i>Strengths
+          </div>
+          {% for s in strengths[:5] %}
+          <div class="fb-card fb-str">{{ s }}</div>
+          {% else %}
+          <div class="fb-card">No strengths data available.</div>
+          {% endfor %}
+        </div>
+        <div class="col-md-6">
+          <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--c-danger);margin-bottom:.4rem;">
+            <i class="bi bi-hand-thumbs-down me-1"></i>Concerns
+          </div>
+          {% for c in weaknesses[:5] %}
+          <div class="fb-card fb-con">{{ c }}</div>
+          {% else %}
+          <div class="fb-card">No concerns detected.</div>
+          {% endfor %}
+        </div>
+      </div>
+
+    </div>
+  </div>
+  {% endif %}
+
+  {# ══════════════════════════════════════════════════════════════ #}
+  {# ROW 6: AI Recommendations                                    #}
+  {# ══════════════════════════════════════════════════════════════ #}
+  {# top_recs is the Groq-format list of recommendation strings #}
+  {% if top_recs %}
+  <div class="panel mb-4">
+    <div class="panel-header">
+      <span class="panel-title"><i class="bi bi-lightbulb text-primary"></i> AI Recommendations</span>
+      <span style="font-size:.72rem;color:var(--txt-muted);">{{ top_recs | length }} prioritised actions</span>
+    </div>
+    <div class="panel-body">
+
+      <div style="margin-bottom:.9rem;">
+        <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--c-success);margin-bottom:.4rem;">
+          <i class="bi bi-lightning-charge me-1"></i>Quick Wins (start here)
+        </div>
+        {% for qw in top_recs[:3] %}
+        <div style="padding:.35rem 0;border-bottom:1px solid var(--border);font-size:.82rem;color:var(--c-success);font-weight:600;">
+          ⚡ {{ qw }}
+        </div>
+        {% endfor %}
+      </div>
+
+      <div>
+        {% for rec in top_recs %}
+        <div class="rec-item">
+          <span class="rec-pri prio-{{ loop.index if loop.index <= 4 else 4 }}">
+            #{{ loop.index }}
+          </span>
+          <div class="rec-action">{{ rec }}</div>
+        </div>
+        {% endfor %}
+      </div>
+
+    </div>
+  </div>
+  {% endif %}
+
+  {# ══════════════════════════════════════════════════════════════ #}
+  {# ROW 7: ATS Risks  (Groq format — plain string list)          #}
+  {# ══════════════════════════════════════════════════════════════ #}
+  {% if ats_risks %}
+  <div class="panel mb-4">
+    <div class="panel-header">
+      <span class="panel-title"><i class="bi bi-shield-exclamation text-danger"></i> ATS Risk Factors</span>
+      <span style="font-size:.72rem;color:var(--txt-muted);">{{ ats_risks | length }} detected</span>
+    </div>
+    <div class="panel-body">
+      {% for risk in ats_risks %}
+      <div class="risk-card sev-medium">
+        <span class="sev-badge">RISK</span>
+        <div style="flex:1;">
+          <div style="font-weight:600;">{{ risk }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# ══════════════════════════════════════════════════════════════ #}
+  {# Interview Prep CTA                                           #}
+  {# ══════════════════════════════════════════════════════════════ #}
+  <div class="interview-cta mb-4">
+    <div>
+      <h5><i class="bi bi-mortarboard me-2"></i>Ready for the interview?</h5>
+      <p>
+        Generate personalised technical questions, HR prep, project viva, mock tests,
+        and a {{ resume.word_count | default(0) }}-word-resume-specific study plan.
+      </p>
+    </div>
+    <button class="btn" id="interviewCTABtn"
+            style="background:#fff;color:var(--c-primary);font-weight:700;padding:.55rem 1.5rem;border-radius:99px;border:none;white-space:nowrap;flex-shrink:0;">
+      <span id="interviewCTAText"><i class="bi bi-cpu me-2"></i>Generate Interview Prep</span>
+      <span id="interviewCTASpinner" class="d-none">
+        <span class="spinner-border spinner-border-sm me-1" role="status"></span>Generating…
+      </span>
+    </button>
+  </div>
+
+  {# ── Meta footer ───────────────────────────────────────────── #}
+  <div style="font-size:.75rem;color:var(--txt-muted);padding-top:.5rem;display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;">
+    <span><i class="bi bi-hash me-1"></i>Analysis ID: {{ analysis.id }}</span>
+    <span><i class="bi bi-file-earmark me-1"></i>{{ resume.page_count }} page(s) · {{ resume.word_count }} words</span>
+    {% if analysis.created_at %}<span><i class="bi bi-clock me-1"></i>{{ analysis.created_at[:19] | replace('T',' ') }}</span>{% endif %}
+    {% if analysis.stuffing_detected %}<span style="color:var(--c-danger);"><i class="bi bi-exclamation-triangle me-1"></i>Stuffing penalty: −{{ analysis.stuffing_penalty | float | round(1) }} pts</span>{% endif %}
+  </div>
+
+</div>{# /content-body #}
+{% endblock %}
+
+{# ────────────────────────────────────────────────────────────────────────── #}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var A = ANALYSIS;
+
+  /* ── ATS Gauge ──────────────────────────────────────────────── */
+  (function () {
+    var score = parseFloat(A.ats_score || 0);
+    var canvas = document.getElementById('atsGauge');
+    if (!canvas || typeof Chart === 'undefined') return;
+
+    function scColor(s){
+      if(s>=75) return '#16a34a';
+      if(s>=60) return '#eab308';
+      if(s>=40) return '#f97316';
+      return '#ef4444';
+    }
+    var isDark = document.documentElement.getAttribute('data-theme')==='dark';
+    var track  = isDark ? 'rgba(255,255,255,.12)' : '#e2e8f0';
+
+    var chart = new Chart(canvas, {
+      type: 'doughnut',
+      data: {
+        datasets: [{
+          data: [score, 100 - score],
+          backgroundColor: [scColor(score), track],
+          borderWidth: 0, hoverOffset: 0,
+        }],
+      },
+      options: {
+        cutout: '73%', responsive: true,
+        animation: { duration: 1200, easing: 'easeOutQuart' },
+        plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      },
+    });
+
+    /* Re-apply track colour on theme toggle */
+    var toggle = document.getElementById('themeToggle');
+    if (toggle) toggle.addEventListener('click', function () {
+      setTimeout(function () {
+        var dark = document.documentElement.getAttribute('data-theme')==='dark';
+        chart.data.datasets[0].backgroundColor[1] = dark ? 'rgba(255,255,255,.12)' : '#e2e8f0';
+        chart.update('none');
+      }, 60);
+    });
+  }());
+
+  /* ── Interview prep buttons ─────────────────────────────────── */
+  async function generateInterviewPrep() {
+    var btn  = document.getElementById('interviewPrepBtn');
+    var btn2 = document.getElementById('interviewCTABtn');
+    var txt  = document.getElementById('interviewCTAText');
+    var spin = document.getElementById('interviewCTASpinner');
+
+    [btn, btn2].forEach(function (b) { if(b) b.disabled = true; });
+    if (txt)  txt.classList.add('d-none');
+    if (spin) spin.classList.remove('d-none');
+    if (btn)  btn.textContent = 'Generating…';
+
+    try {
+      var resp = await fetch('/api/interview/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ analysis_id: A.id }),
+      });
+      if (!resp.ok) {
+        var err = await resp.json().catch(function(){return{};});
+        throw new Error(err.error || 'Generation failed');
+      }
+      var data = await resp.json();
+      window.location.href = '/interview/' + data.session_id;
+    } catch (err) {
+      if (typeof showToast === 'function') showToast(err.message, 'error');
+      else alert('Error: ' + err.message);
+      [btn, btn2].forEach(function (b) { if(b) b.disabled = false; });
+      if (txt)  txt.classList.remove('d-none');
+      if (spin) spin.classList.add('d-none');
+      if (btn)  btn.innerHTML = '<i class="bi bi-mortarboard me-1"></i> Interview Prep';
+    }
+  }
+
+  var prepBtn = document.getElementById('interviewPrepBtn');
+  var ctaBtn  = document.getElementById('interviewCTABtn');
+  if (prepBtn) prepBtn.addEventListener('click', generateInterviewPrep);
+  if (ctaBtn)  ctaBtn.addEventListener('click',  generateInterviewPrep);
+
+});
+</script>
+{% endblock %}

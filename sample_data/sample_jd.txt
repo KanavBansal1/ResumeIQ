@@ -1,0 +1,122 @@
+Senior Python Backend Engineer
+TechNova Inc — Hybrid (San Francisco, CA)
+Job Type: Full-time
+
+--------------------------------------------------------------------------------
+
+ABOUT TECHNOVA
+
+TechNova Inc is a Series B fintech startup building next-generation payment
+infrastructure that enables businesses of all sizes to move money faster, cheaper,
+and more reliably across 40+ countries. Backed by leading investors and processing
+over $2 billion in annualised transaction volume, TechNova is on a mission to
+democratise financial access through developer-first APIs and real-time settlement
+rails. Our engineering team values ownership, operational excellence, and a bias
+toward pragmatic, well-tested solutions.
+
+--------------------------------------------------------------------------------
+
+THE ROLE
+
+As a Senior Python Backend Engineer, you will own the design, development, and
+operations of the core payment processing APIs that power TechNova's platform for
+thousands of merchants and financial institutions. You will work closely with the
+data science, security, and product teams to ship reliable, scalable services in a
+fast-moving environment. This is a high-impact role with strong ownership: you will
+drive architecture decisions, lead cross-functional initiatives, and help set the
+engineering bar for the team.
+
+--------------------------------------------------------------------------------
+
+RESPONSIBILITIES
+
+  - Design and build scalable REST and GraphQL APIs in Python, ensuring high
+    availability, low latency, and strict security standards for payment-critical
+    workloads.
+  - Lead the migration of tightly coupled monolithic services into a modular
+    microservices architecture, defining service boundaries and communication
+    contracts.
+  - Own the CI/CD pipeline end-to-end using GitHub Actions and Docker, including
+    automated testing gates, canary deployments, and rollback procedures.
+  - Collaborate with the data science team to integrate and deploy machine learning
+    models (fraud detection, risk scoring) into production backend services.
+  - Design PostgreSQL schemas and write optimised queries for high-throughput
+    transactional systems; implement caching strategies using Redis.
+  - Participate in on-call rotations; lead incident response activities including
+    root-cause analysis, postmortems, and implementing preventive measures.
+  - Write clear technical documentation (ADRs, runbooks, API references) and
+    conduct thorough code reviews to maintain codebase quality.
+  - Mentor junior and mid-level engineers through code reviews, pair programming
+    sessions, and structured technical growth conversations.
+  - Proactively monitor system health using observability tooling (Prometheus,
+    Grafana, PagerDuty) and drive continuous reliability improvements.
+  - Evaluate and adopt new technologies where appropriate; contribute to internal
+    engineering RFCs and standards.
+
+--------------------------------------------------------------------------------
+
+REQUIRED QUALIFICATIONS
+
+  - 4+ years of professional Python backend development experience in a
+    production environment.
+  - Strong hands-on experience with Flask or FastAPI for building production-grade
+    REST APIs.
+  - Deep expertise in PostgreSQL, Redis, and SQL — including schema design, query
+    optimisation, and indexing strategies.
+  - Proven experience running Docker and Kubernetes workloads in production,
+    including writing Helm charts and managing cluster resources.
+  - Solid working knowledge of AWS services: EC2, S3, Lambda, RDS, and related
+    IAM, VPC, and networking concepts.
+  - Hands-on CI/CD experience with GitHub Actions and/or Jenkins, including
+    pipeline authoring and secret management.
+  - Strong understanding of RESTful API design principles (versioning, pagination,
+    error handling, rate limiting).
+  - Proficiency with Git, feature-branch workflows, and constructive code review
+    practices.
+  - Strong problem-solving skills, clear written and verbal communication, and the
+    ability to operate autonomously in a remote-friendly environment.
+
+--------------------------------------------------------------------------------
+
+PREFERRED QUALIFICATIONS
+
+  - Experience designing and consuming GraphQL APIs (schema design, resolvers,
+    DataLoader patterns).
+  - Familiarity with Terraform or other Infrastructure-as-Code (IaC) tools for
+    managing cloud resources.
+  - Demonstrated experience deploying and monitoring machine learning models in
+    production backend systems.
+  - Background in microservices and distributed systems design (event-driven
+    architecture, Kafka, SAGA patterns, idempotency).
+  - Active open-source contributions or maintainership of a public project.
+  - Certified Kubernetes Administrator (CKA) or equivalent professional
+    certification.
+
+--------------------------------------------------------------------------------
+
+TECHNICAL STACK
+
+Primary Languages : Python (3.11+)
+Frameworks        : Flask, FastAPI
+Databases         : PostgreSQL, Redis
+Infrastructure    : Docker, Kubernetes, AWS (EC2, S3, Lambda, RDS)
+CI/CD             : GitHub Actions, Jenkins
+IaC               : Terraform
+Observability     : Prometheus, Grafana, PagerDuty
+
+--------------------------------------------------------------------------------
+
+BENEFITS
+
+  - Competitive base salary: $160,000 – $200,000 (commensurate with experience)
+  - Meaningful equity package with a 4-year vest and 1-year cliff
+  - Remote-friendly culture with Hybrid office access in San Francisco
+  - Comprehensive health, dental, and vision insurance (100% premium covered)
+  - 401(k) with 4% company match
+  - $2,500 annual learning & development budget (courses, conferences, books)
+  - Home office stipend ($500 one-time + $75/month for internet)
+  - Unlimited PTO with a minimum 15-day annual use policy
+  - Quarterly team offsites and regular in-person engineering sprints
+
+TechNova is an equal-opportunity employer. We celebrate diversity and are
+committed to creating an inclusive environment for all employees.

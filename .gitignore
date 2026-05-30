@@ -1,0 +1,57 @@
+# ── Python ──────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# ── Virtual environments ─────────────────────────────────────────────────────
+venv/
+env/
+.venv/
+.env/
+
+# ── Flask / ResumeIQ runtime files ───────────────────────────────────────────
+instance/
+resumeiq.db
+*.db
+*.sqlite3
+*.log
+resumeiq.log
+
+# ── Uploaded resumes (user data — never commit) ───────────────────────────────
+static/uploads/
+reports/
+
+# ── Environment variables ────────────────────────────────────────────────────
+.env
+.env.local
+.env.production
+*.env
+
+# ── IDE / OS ─────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ── Testing / coverage ───────────────────────────────────────────────────────
+.pytest_cache/
+htmlcov/
+.coverage
+coverage.xml
+*.cover
+
+# ── Byte-compiled Jinja2 templates ───────────────────────────────────────────
+*.jinja2.cache
+
+# ── Misc ─────────────────────────────────────────────────────────────────────
+*.bak
+*.orig

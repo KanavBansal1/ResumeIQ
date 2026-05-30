@@ -1,0 +1,128 @@
+ARJUN SHARMA
+Software Engineer | Python Backend & Machine Learning
+
+CONTACT
+Name       : Arjun Sharma
+Email      : arjun.sharma@email.com
+Phone      : +1-415-555-0192
+LinkedIn   : linkedin.com/in/arjunsharma
+GitHub     : github.com/arjunsharma
+Location   : San Francisco, CA
+
+--------------------------------------------------------------------------------
+
+PROFESSIONAL SUMMARY
+Results-driven Software Engineer with 4+ years of experience designing and
+delivering high-performance Python backend systems and machine learning pipelines
+for data-intensive applications. Proven track record in microservices architecture,
+cloud-native deployments on AWS, and integrating NLP/ML models into production
+environments using tools such as spaCy, Sentence Transformers, and Scikit-learn.
+Passionate about clean code, system reliability, and mentoring the next generation
+of engineers.
+
+--------------------------------------------------------------------------------
+
+SKILLS
+
+Languages       : Python, JavaScript, TypeScript, Go, SQL, Bash
+Frameworks      : Flask, FastAPI, Django, React, Node.js, Express.js
+Databases       : PostgreSQL, MongoDB, Redis, MySQL, SQLite
+Cloud & DevOps  : AWS (EC2, S3, Lambda, RDS), Docker, Kubernetes, Terraform,
+                  GitHub Actions, CI/CD
+Data & ML       : Pandas, NumPy, Scikit-learn, TensorFlow, spaCy,
+                  Sentence Transformers
+Tools           : Git, Jira, Postman, VS Code, Linux, Nginx, Prometheus, Grafana
+
+--------------------------------------------------------------------------------
+
+EXPERIENCE
+
+Senior Software Engineer
+DataVault Inc — San Francisco, CA
+Jan 2023 – Present
+
+  - Architected and built a suite of microservices using Flask and FastAPI,
+    reducing average API response latency by 35% through async processing and
+    Redis caching.
+  - Designed and maintained PostgreSQL schemas for tables exceeding 10 million
+    rows; improved query performance by 60% via strategic indexing and query
+    optimization.
+  - Led the full Docker + Kubernetes migration of legacy services, cutting monthly
+    infrastructure costs by 28% and improving deployment reliability.
+  - Mentored 2 junior engineers through bi-weekly 1:1s and pair programming
+    sessions; led weekly code review meetings to enforce quality standards.
+  - Technologies: Python, Flask, FastAPI, PostgreSQL, Docker, Kubernetes, AWS
+    (EC2, S3, RDS), Redis
+
+Software Engineer
+CloudForge Technologies — Remote
+Jul 2021 – Dec 2022
+
+  - Developed and maintained REST APIs serving 50,000+ daily active users with
+    99.9% uptime SLA.
+  - Built end-to-end CI/CD pipelines with GitHub Actions and Jenkins, reducing
+    release cycle time from bi-weekly to daily deployments.
+  - Integrated Elasticsearch to enable full-text search across a corpus of 5
+    million documents, cutting search response time from 4 s to under 300 ms.
+  - Technologies: Python, Django, PostgreSQL, Redis, Docker, GitHub Actions,
+    Elasticsearch
+
+Software Engineer Intern
+FinTrack Labs — Bangalore, India
+Jan 2021 – Jun 2021
+
+  - Built automated data ingestion and transformation pipelines using Pandas and
+    NumPy to process daily financial datasets for analytics dashboards.
+  - Wrote comprehensive unit and integration tests with PyTest, achieving 87%
+    code coverage across all new modules.
+  - Technologies: Python, Pandas, NumPy, PostgreSQL, Flask
+
+--------------------------------------------------------------------------------
+
+PROJECTS
+
+ResumeIQ — AI-Powered ATS Resume Analyzer
+Technologies: Python, Flask, spaCy, Sentence Transformers, SQLite
+
+Built an end-to-end resume analysis platform that scores resumes against job
+descriptions using semantic similarity and multi-factor keyword analysis.
+Integrated sentence-transformers (all-MiniLM-L6-v2) to achieve 87% semantic
+match accuracy against a human-annotated benchmark dataset. Implemented section-
+level scoring, ATS risk detection, skill gap analysis, and an automated interview
+question generator. Deployed on AWS EC2 behind an Nginx reverse proxy using
+Docker Compose.
+
+DistributedTaskQ — Redis-backed Distributed Task Queue
+Technologies: Python, Redis, Docker, FastAPI
+
+Designed and implemented a high-throughput distributed job queue capable of
+processing 100,000+ tasks per hour with horizontal worker scaling. Implemented
+priority queues (three tiers), exponential-backoff retry logic, and dead-letter
+queue routing for failed jobs. Exposed a FastAPI management interface and
+integrated real-time monitoring dashboards using Prometheus and Grafana.
+
+StockSentinel — Real-time Stock Alert System
+Technologies: Python, WebSockets, PostgreSQL, React
+
+Built a real-time stock price monitoring and alerting system with WebSocket push
+notifications for threshold breaches. Leveraged the TimescaleDB extension for
+PostgreSQL to efficiently store and query time-series tick data at scale. Developed
+a React frontend with live candlestick chart updates using Recharts and socket.io-
+client, enabling sub-second alert delivery to end users.
+
+--------------------------------------------------------------------------------
+
+EDUCATION
+
+B.Tech in Computer Science
+Indian Institute of Technology (IIT) Bombay
+Year of Graduation: 2020
+GPA: 8.7 / 10.0
+
+--------------------------------------------------------------------------------
+
+CERTIFICATIONS
+
+- AWS Certified Solutions Architect – Associate (2023)
+- Certified Kubernetes Administrator (CKA) – CNCF (2022)
+- Google Professional Cloud Developer (2022)

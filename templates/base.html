@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ResumeIQ — AI-powered ATS resume analyzer, skill gap detector, and career coach.">
+  <meta name="theme-color" content="#2563eb">
+
+  <title>{% block title %}ResumeIQ{% endblock %} — AI Resume Analyzer</title>
+
+  <!-- ── CDN: Bootstrap 5.3 ──────────────────────────────────────────────── -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <!-- ── CDN: Bootstrap Icons 1.11 ─────────────────────────────────────── -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <!-- ── CDN: Google Fonts (Inter) ──────────────────────────────────────── -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap">
+  <!-- ── App CSS ─────────────────────────────────────────────────────────── -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+
+  {% block head %}{% endblock %}
+
+  <!-- Inline CSS custom-properties so theming is instant (no FOUC) -->
+  <style>
+    /* ── Design tokens ─────────────────────────────────────────────────── */
+    :root {
+      /* Brand */
+      --c-primary:      #2563eb;
+      --c-primary-lt:   #dbeafe;
+      --c-primary-dk:   #1d4ed8;
+      --c-primary-rgb:  37, 99, 235;
+
+      --c-success:      #16a34a;
+      --c-success-lt:   #dcfce7;
+      --c-warning:      #d97706;
+      --c-warning-lt:   #fef3c7;
+      --c-danger:       #dc2626;
+      --c-danger-lt:    #fee2e2;
+      --c-info:         #0891b2;
+      --c-info-lt:      #cffafe;
+
+      /* ── Light theme (default) ─────────────────────────────────────── */
+      --bg:             #f8fafc;
+      --bg-card:        #ffffff;
+      --bg-hover:       #f1f5f9;
+      --bg-input:       #ffffff;
+      --bg-code:        #f8fafc;
+      --bg-navbar:      #ffffff;
+      --bg-sidebar:     #1e293b;
+
+      --txt:            #0f172a;
+      --txt-muted:      #64748b;
+      --txt-light:      #94a3b8;
+      --txt-navbar:     #1e293b;
+      --txt-sidebar:    #94a3b8;
+      --txt-sidebar-hov:#cbd5e1;
+      --txt-sidebar-act:#ffffff;
+
+      --border:         #e2e8f0;
+      --border-input:   #cbd5e1;
+
+      --shadow-sm: 0 1px 2px rgba(0,0,0,.05);
+      --shadow:    0 1px 3px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.06);
+      --shadow-md: 0 4px 6px rgba(0,0,0,.07), 0 2px 4px rgba(0,0,0,.06);
+      --shadow-lg: 0 10px 15px rgba(0,0,0,.10), 0 4px 6px rgba(0,0,0,.05);
+
+      /* Layout */
+      --sidebar-w:  240px;
+      --navbar-h:   62px;
+
+      /* Misc */
+      --radius-sm:  6px;
+      --radius:     10px;
+      --radius-lg:  14px;
+      --radius-xl:  20px;
+      --tx:         0.18s ease;
+    }
+
+    /* ── Dark theme ──────────────────────────────────────────────────── */
+    [data-theme="dark"] {
+      --bg:             #0f172a;
+      --bg-card:        #1e293b;
+      --bg-hover:       #334155;
+      --bg-input:       #0f172a;
+      --bg-code:        #0a0f1c;
+      --bg-navbar:      #1e293b;
+      --bg-sidebar:     #020617;
+
+      --txt:            #f1f5f9;
+      --txt-muted:      #94a3b8;
+      --txt-light:      #64748b;
+      --txt-navbar:     #f1f5f9;
+      --txt-sidebar:    #64748b;
+      --txt-sidebar-hov:#94a3b8;
+      --txt-sidebar-act:#f1f5f9;
+
+      --border:         #334155;
+      --border-input:   #475569;
+
+      --shadow-sm: 0 1px 2px rgba(0,0,0,.40);
+      --shadow:    0 1px 3px rgba(0,0,0,.50), 0 1px 2px rgba(0,0,0,.40);
+      --shadow-md: 0 4px 6px rgba(0,0,0,.50), 0 2px 4px rgba(0,0,0,.40);
+      --shadow-lg: 0 10px 15px rgba(0,0,0,.50), 0 4px 6px rgba(0,0,0,.30);
+
+      --c-primary-lt:  #1e3a5f;
+      --c-success-lt:  #14532d;
+      --c-warning-lt:  #451a03;
+      --c-danger-lt:   #450a0a;
+      --c-info-lt:     #083344;
+    }
+
+    /* ── Base reset ──────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+      background: var(--bg);
+      color: var(--txt);
+      transition: background var(--tx), color var(--tx);
+      min-height: 100vh;
+    }
+
+    /* ── Scrollbar ───────────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--txt-light); }
+
+    /* ── Selection ───────────────────────────────────────────────────── */
+    ::selection { background: rgba(var(--c-primary-rgb),.20); color: var(--txt); }
+
+    /* ── Navbar ──────────────────────────────────────────────────────── */
+    #main-navbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 1040;
+      height: var(--navbar-h);
+      background: var(--bg-navbar);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      padding: 0 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      transition: background var(--tx), border-color var(--tx);
+    }
+    .navbar-brand {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--c-primary) !important;
+      letter-spacing: -0.5px;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .navbar-brand .brand-icon {
+      width: 30px; height: 30px;
+      background: var(--c-primary);
+      border-radius: var(--radius-sm);
+      display: flex; align-items: center; justify-content: center;
+      color: #fff;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .navbar-brand .brand-badge {
+      font-size: 0.6rem;
+      font-weight: 600;
+      background: var(--c-primary);
+      color: #fff;
+      padding: 1px 5px;
+      border-radius: 99px;
+      vertical-align: super;
+      margin-left: 2px;
+    }
+    .nav-icon-btn {
+      width: 36px; height: 36px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      color: var(--txt-muted);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: all var(--tx);
+      font-size: 1rem;
+    }
+    .nav-icon-btn:hover {
+      background: var(--bg-hover);
+      color: var(--txt);
+      border-color: var(--border-input);
+    }
+    .ms-auto-gap { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; }
+
+    /* ── Sidebar ─────────────────────────────────────────────────────── */
+    #sidebar {
+      position: fixed;
+      top: var(--navbar-h);
+      left: 0;
+      bottom: 0;
+      width: var(--sidebar-w);
+      background: var(--bg-sidebar);
+      border-right: 1px solid rgba(255,255,255,.06);
+      display: flex;
+      flex-direction: column;
+      z-index: 1030;
+      overflow-y: auto;
+      overflow-x: hidden;
+      transition: transform var(--tx), background var(--tx);
+    }
+    .sidebar-section-label {
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: rgba(148,163,184,.5);
+      padding: 1.2rem 1rem 0.4rem;
+    }
+    .sidebar-nav { padding: 0.5rem 0.6rem; flex: 1; }
+    .sidebar-link {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: var(--radius-sm);
+      color: var(--txt-sidebar);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: all var(--tx);
+      margin-bottom: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .sidebar-link i { font-size: 1.05rem; flex-shrink: 0; }
+    .sidebar-link:hover {
+      background: rgba(255,255,255,.07);
+      color: var(--txt-sidebar-hov);
+    }
+    .sidebar-link.active {
+      background: var(--c-primary);
+      color: var(--txt-sidebar-act) !important;
+    }
+    .sidebar-link .badge-pill {
+      margin-left: auto;
+      font-size: 0.65rem;
+      font-weight: 600;
+      background: rgba(255,255,255,.15);
+      color: var(--txt-sidebar-hov);
+      padding: 1px 6px;
+      border-radius: 99px;
+    }
+    .sidebar-footer {
+      padding: 0.75rem;
+      border-top: 1px solid rgba(255,255,255,.06);
+    }
+    .sidebar-footer-link {
+      display: flex; align-items: center; gap: 0.5rem;
+      color: rgba(148,163,184,.6);
+      font-size: 0.8rem;
+      text-decoration: none;
+      padding: 0.4rem 0.5rem;
+      border-radius: var(--radius-sm);
+      transition: all var(--tx);
+    }
+    .sidebar-footer-link:hover { color: var(--txt-sidebar-hov); background: rgba(255,255,255,.05); }
+
+    /* ── Sidebar overlay (mobile) ────────────────────────────────────── */
+    #sidebar-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.5);
+      z-index: 1029;
+      backdrop-filter: blur(2px);
+    }
+    #sidebar-overlay.show { display: block; }
+
+    /* ── Layout shell ────────────────────────────────────────────────── */
+    .app-shell {
+      display: flex;
+      padding-top: var(--navbar-h);
+      min-height: 100vh;
+    }
+    .page-content {
+      flex: 1;
+      min-width: 0;
+      margin-left: var(--sidebar-w);
+      display: flex;
+      flex-direction: column;
+      transition: margin-left var(--tx);
+    }
+    .page-content.no-sidebar { margin-left: 0; }
+    .content-body { flex: 1; padding: 1.75rem; }
+
+    /* ── Flash messages ──────────────────────────────────────────────── */
+    .flash-stack {
+      position: fixed;
+      top: calc(var(--navbar-h) + 0.75rem);
+      right: 1rem;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      min-width: 300px;
+      max-width: 420px;
+    }
+    .flash-toast {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      padding: 0.85rem 1rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      animation: slideInRight 0.25s ease;
+    }
+    @keyframes slideInRight {
+      from { opacity: 0; transform: translateX(20px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    .flash-toast.success { border-left: 3px solid var(--c-success); }
+    .flash-toast.error,
+    .flash-toast.danger  { border-left: 3px solid var(--c-danger); }
+    .flash-toast.warning { border-left: 3px solid var(--c-warning); }
+    .flash-toast.info    { border-left: 3px solid var(--c-info); }
+    .flash-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+    .flash-toast.success .flash-icon { color: var(--c-success); }
+    .flash-toast.error   .flash-icon,
+    .flash-toast.danger  .flash-icon { color: var(--c-danger); }
+    .flash-toast.warning .flash-icon { color: var(--c-warning); }
+    .flash-toast.info    .flash-icon { color: var(--c-info); }
+    .flash-body { flex: 1; min-width: 0; }
+    .flash-title { font-weight: 600; font-size: 0.85rem; color: var(--txt); }
+    .flash-msg   { font-size: 0.82rem; color: var(--txt-muted); margin-top: 1px; }
+    .flash-close {
+      flex-shrink: 0; background: none; border: none;
+      color: var(--txt-light); cursor: pointer; font-size: 0.9rem;
+      line-height: 1; padding: 0; margin-top: 1px;
+      transition: color var(--tx);
+    }
+    .flash-close:hover { color: var(--txt); }
+
+    /* ── Page header ─────────────────────────────────────────────────── */
+    .page-header {
+      padding: 0 0 1.25rem;
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .page-title { font-size: 1.4rem; font-weight: 700; color: var(--txt); line-height: 1.2; }
+    .page-subtitle { font-size: 0.85rem; color: var(--txt-muted); margin-top: 0.2rem; }
+
+    /* ── Card ────────────────────────────────────────────────────────── */
+    .riq-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      transition: background var(--tx), border-color var(--tx), box-shadow var(--tx);
+    }
+    .riq-card:hover { box-shadow: var(--shadow-md); }
+
+    /* ── Footer ──────────────────────────────────────────────────────── */
+    .site-footer {
+      padding: 1.25rem 1.75rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+      color: var(--txt-muted);
+    }
+    .site-footer a { color: var(--c-primary); text-decoration: none; }
+    .site-footer a:hover { text-decoration: underline; }
+
+    /* ── Responsive ──────────────────────────────────────────────────── */
+    @media (max-width: 991.98px) {
+      #sidebar { transform: translateX(calc(-1 * var(--sidebar-w))); }
+      #sidebar.open { transform: translateX(0); }
+      .page-content { margin-left: 0 !important; }
+      .content-body { padding: 1rem; }
+    }
+  </style>
+
+  <!-- Apply saved theme BEFORE first paint — prevents flash of wrong theme -->
+  <script>
+    (function () {
+      var saved = localStorage.getItem('riq-theme');
+      var preferred = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      var theme = saved || preferred;
+      document.documentElement.setAttribute('data-theme', theme);
+    }());
+  </script>
+</head>
+
+<body>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<!-- NAVBAR                                                                -->
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<nav id="main-navbar" role="navigation" aria-label="Main navigation">
+
+  <!-- Sidebar toggle (mobile) / hamburger -->
+  <button class="nav-icon-btn d-lg-none" id="sidebarToggle" aria-label="Toggle sidebar" title="Menu">
+    <i class="bi bi-list"></i>
+  </button>
+
+  <!-- Brand -->
+  <a href="/" class="navbar-brand">
+    <span class="brand-icon">R</span>
+    ResumeIQ
+    <sup class="brand-badge">AI</sup>
+  </a>
+
+  <!-- Spacer -->
+  <span class="flex-grow-1 d-none d-lg-block"></span>
+
+  <!-- Desktop nav links (optional quick links) -->
+  <div class="d-none d-lg-flex align-items-center gap-1">
+    {% block navbar_links %}
+    <a href="/dashboard" class="nav-icon-btn" title="Dashboard" style="width:auto;padding:0 .65rem;gap:.35rem;font-size:.82rem;font-weight:500;">
+      <i class="bi bi-grid-1x2"></i> Dashboard
+    </a>
+    <a href="/" class="nav-icon-btn" title="New analysis" style="width:auto;padding:0 .65rem;gap:.35rem;font-size:.82rem;font-weight:500;">
+      <i class="bi bi-plus-circle"></i> New Analysis
+    </a>
+    <a href="/chatbot" class="nav-icon-btn {% if '/chatbot' in request.path %}active{% endif %}"
+       title="AI Interview Coach"
+       style="width:auto;padding:0 .65rem;gap:.35rem;font-size:.82rem;font-weight:500;{% if '/chatbot' in request.path %}background:var(--c-primary-lt);color:var(--c-primary);border-color:var(--c-primary);{% endif %}">
+      <i class="bi bi-robot"></i> AI Coach
+    </a>
+    {% endblock %}
+  </div>
+
+  <!-- Right controls -->
+  <div class="ms-auto-gap" style="margin-left: {% block navbar_ml %}auto{% endblock %}">
+
+    <!-- Docs link -->
+    <a href="https://github.com" target="_blank" rel="noopener"
+       class="nav-icon-btn d-none d-md-flex" title="Documentation">
+      <i class="bi bi-book"></i>
+    </a>
+
+    <!-- Theme toggle -->
+    <button class="nav-icon-btn" id="themeToggle" aria-label="Toggle dark/light mode" title="Toggle theme">
+      <i class="bi bi-sun-fill" id="themeIconSun"></i>
+      <i class="bi bi-moon-fill d-none" id="themeIconMoon"></i>
+    </button>
+
+    {% block navbar_right %}{% endblock %}
+  </div>
+
+</nav><!-- /navbar -->
+
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<!-- SIDEBAR OVERLAY (mobile tap-to-close)                                 -->
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<div id="sidebar-overlay" role="presentation"></div>
+
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<!-- APP SHELL                                                             -->
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<div class="app-shell">
+
+  <!-- ── Sidebar ──────────────────────────────────────────────────────── -->
+  {% block sidebar %}
+  <aside id="sidebar" role="navigation" aria-label="Side navigation">
+
+    <nav class="sidebar-nav" aria-label="Primary">
+
+      <!-- Main -->
+      <span class="sidebar-section-label">Main</span>
+
+      <a href="/" class="sidebar-link {% if request.path == '/' %}active{% endif %}">
+        <i class="bi bi-house"></i>
+        <span>Home</span>
+      </a>
+
+      <a href="/dashboard" class="sidebar-link {% if request.path == '/dashboard' %}active{% endif %}">
+        <i class="bi bi-grid-1x2"></i>
+        <span>Dashboard</span>
+      </a>
+
+      <a href="/#upload" class="sidebar-link" id="sidebarUploadLink">
+        <i class="bi bi-file-earmark-arrow-up"></i>
+        <span>Upload Resume</span>
+        <span class="badge-pill">New</span>
+      </a>
+
+      <!-- Analysis -->
+      <span class="sidebar-section-label">Analysis</span>
+
+      <a href="/api/analysis/history" class="sidebar-link {% if '/analysis' in request.path %}active{% endif %}">
+        <i class="bi bi-bar-chart-line"></i>
+        <span>ATS Results</span>
+      </a>
+
+      <a href="#" class="sidebar-link" id="sidebarSkillLink">
+        <i class="bi bi-diagram-3"></i>
+        <span>Skill Gap</span>
+      </a>
+
+      <a href="#" class="sidebar-link" id="sidebarKeywordLink">
+        <i class="bi bi-tags"></i>
+        <span>Keywords</span>
+      </a>
+
+      <!-- Career -->
+      <span class="sidebar-section-label">Career Coach</span>
+
+      <a href="/chatbot" class="sidebar-link {% if '/chatbot' in request.path %}active{% endif %}">
+        <i class="bi bi-robot"></i>
+        <span>AI Interview Coach</span>
+        <span class="badge-pill" style="background:linear-gradient(135deg,var(--c-primary),#7c3aed);color:#fff;">AI</span>
+      </a>
+
+      <a href="#" class="sidebar-link {% if '/interview' in request.path %}active{% endif %}" id="sidebarInterviewLink">
+        <i class="bi bi-mortarboard"></i>
+        <span>Interview Prep</span>
+      </a>
+
+      <a href="#" class="sidebar-link" id="sidebarStudyLink">
+        <i class="bi bi-journal-bookmark"></i>
+        <span>Study Plan</span>
+      </a>
+
+      <!-- Reports -->
+      <span class="sidebar-section-label">Reports</span>
+
+      <a href="#" class="sidebar-link" id="sidebarReportLink">
+        <i class="bi bi-file-earmark-pdf"></i>
+        <span>Download PDF</span>
+      </a>
+
+    </nav>
+
+    <!-- Sidebar footer -->
+    <div class="sidebar-footer">
+      <a href="https://github.com" target="_blank" rel="noopener" class="sidebar-footer-link">
+        <i class="bi bi-github"></i>
+        <span>GitHub</span>
+      </a>
+      <a href="#" class="sidebar-footer-link">
+        <i class="bi bi-info-circle"></i>
+        <span>v1.0.0</span>
+      </a>
+    </div>
+
+  </aside>
+  {% endblock %}
+  <!-- /sidebar -->
+
+
+  <!-- ── Page content ─────────────────────────────────────────────────── -->
+  <div class="page-content {% block page_content_class %}{% endblock %}" id="pageContent">
+
+    <!-- Flash messages (toast stack) -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="flash-stack" id="flashStack" role="alert" aria-live="assertive">
+      {% for category, message in messages %}
+      {% set cat = category if category in ['success','error','warning','info','danger'] else 'info' %}
+      {% set icons = {'success':'bi-check-circle-fill','error':'bi-x-circle-fill','danger':'bi-x-circle-fill','warning':'bi-exclamation-triangle-fill','info':'bi-info-circle-fill'} %}
+      {% set titles = {'success':'Success','error':'Error','danger':'Error','warning':'Warning','info':'Info'} %}
+      <div class="flash-toast {{ cat }}" role="alertdialog">
+        <i class="bi {{ icons.get(cat,'bi-info-circle-fill') }} flash-icon"></i>
+        <div class="flash-body">
+          <div class="flash-title">{{ titles.get(cat,'Notice') }}</div>
+          <div class="flash-msg">{{ message }}</div>
+        </div>
+        <button class="flash-close" onclick="this.closest('.flash-toast').remove()" aria-label="Close">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% endwith %}
+
+    <!-- Page-level header block (optional, override in child) -->
+    {% block page_header %}{% endblock %}
+
+    <!-- Main content -->
+    <div class="content-body {% block content_body_class %}{% endblock %}">
+      {% block content %}{% endblock %}
+    </div>
+
+    <!-- Footer -->
+    {% block footer %}
+    <footer class="site-footer">
+      <span>
+        &copy; {{ 2025 }} <strong>ResumeIQ</strong> — Built with
+        <i class="bi bi-heart-fill" style="color:var(--c-danger);font-size:.75rem;"></i>
+        using Flask &amp; AI
+      </span>
+      <span class="d-flex align-items-center gap-3">
+        <a href="/">Home</a>
+        <a href="/dashboard">Dashboard</a>
+        <a href="https://github.com" target="_blank" rel="noopener">
+          <i class="bi bi-github"></i> GitHub
+        </a>
+      </span>
+    </footer>
+    {% endblock %}
+
+  </div><!-- /page-content -->
+
+</div><!-- /app-shell -->
+
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<!-- SCRIPTS                                                               -->
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+
+<!-- Bootstrap 5 bundle (includes Popper.js) -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Chart.js 4 -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<!-- App core JS -->
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+<script>
+/* ── Theme toggle ─────────────────────────────────────────────────────── */
+(function () {
+  var html    = document.documentElement;
+  var toggle  = document.getElementById('themeToggle');
+  var iconSun = document.getElementById('themeIconSun');
+  var iconMoon= document.getElementById('themeIconMoon');
+
+  function applyTheme(theme) {
+    html.setAttribute('data-theme', theme);
+    localStorage.setItem('riq-theme', theme);
+    if (theme === 'dark') {
+      iconSun.classList.add('d-none');
+      iconMoon.classList.remove('d-none');
+    } else {
+      iconMoon.classList.add('d-none');
+      iconSun.classList.remove('d-none');
+    }
+  }
+
+  // Sync icon with already-applied theme (set in <head> before render)
+  applyTheme(html.getAttribute('data-theme') || 'light');
+
+  toggle.addEventListener('click', function () {
+    applyTheme(html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+}());
+
+/* ── Sidebar toggle (mobile) ─────────────────────────────────────────── */
+(function () {
+  var sidebar  = document.getElementById('sidebar');
+  var overlay  = document.getElementById('sidebar-overlay');
+  var hamburger= document.getElementById('sidebarToggle');
+  if (!sidebar) return;
+
+  function openSidebar()  { sidebar.classList.add('open');  overlay.classList.add('show'); }
+  function closeSidebar() { sidebar.classList.remove('open'); overlay.classList.remove('show'); }
+
+  hamburger && hamburger.addEventListener('click', function () {
+    sidebar.classList.contains('open') ? closeSidebar() : openSidebar();
+  });
+  overlay.addEventListener('click', closeSidebar);
+}());
+
+/* ── Flash auto-dismiss (5 s) ────────────────────────────────────────── */
+(function () {
+  var toasts = document.querySelectorAll('.flash-toast');
+  toasts.forEach(function (t) {
+    setTimeout(function () {
+      t.style.opacity = '0';
+      t.style.transform = 'translateX(20px)';
+      t.style.transition = 'opacity .3s, transform .3s';
+      setTimeout(function () { t.remove(); }, 300);
+    }, 5000);
+  });
+}());
+</script>
+
+{% block scripts %}{% endblock %}
+
+</body>
+</html>
